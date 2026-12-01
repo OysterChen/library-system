@@ -33,14 +33,18 @@ public class BorrowController {
 
     @Operation(summary = "借书",
             description = "校验读者状态、图书库存、是否重复借阅；扣库存与写记录在同一事务中。"
-                    + "读者身份借书时忽略请求体里的 readerId，一律记在自己名下")
+                    + "读者身份借书时 readerId 一律取自 token，显式传别人的 id 直接 403")
     @PostMapping
     public Result<Long> borrow(@Valid @RequestBody BorrowDTO dto) {
         LoginUser user = UserContext.require();
         if (user.isReader()) {
-            // 不能让读者改请求体替别人借书，一律按 token 里的身份记
             if (user.getReaderId() == null) {
                 throw new BusinessException("当前账号未关联读者信息，请联系管理员");
+            }
+            // 显式传了别人的 readerId 是明确的越权意图，直接拒绝而不是悄悄改写：
+            // 静默改写成自己的虽然结果安全，但前端传错参数时会毫无提示，排查起来很痛苦
+            if (dto.getReaderId() != null && !dto.getReaderId().equals(user.getReaderId())) {
+                throw new BusinessException(403, "不能替其他读者借书");
             }
             dto.setReaderId(user.getReaderId());
         } else if (dto.getReaderId() == null) {
