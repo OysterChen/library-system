@@ -624,7 +624,7 @@ async function loadBorrows() {
       let badge = '<span class="badge ok">已归还</span>';
       if (!returned) badge = r.overdue
         ? `<span class="badge danger">逾期 ${r.overdueDays} 天</span>`
-        : `<span class="badge">借阅中 · 剩 ${r.remainingDays} 天</span>`;
+        : `<span class="badge">借阅中 · 剩 ${r.remainingDays} 天${r.renewCount > 0 ? ' · 已续借' : ''}</span>`;
       return `
       <tr>
         <td class="title-cell">${esc(r.bookTitle || '（图书已删除）')}</td>
@@ -635,7 +635,8 @@ async function loadBorrows() {
         <td class="actions">
           ${returned
             ? `<span class="sub">${fmt(r.returnTime)} 归还</span>`
-            : `<button class="btn sm primary" onclick="doReturn(${r.id})">归还</button>`}
+            : `<button class="btn sm primary" onclick="doReturn(${r.id})">归还</button>` +
+              (r.renewable ? `<button class="btn sm" onclick="doRenew(${r.id})">续借</button>` : '')}
         </td>
       </tr>`;
     }).join('') : `<tr><td colspan="6" class="empty">${s.overdueOnly ? '当前没有逾期记录' : '暂无借阅记录'}</td></tr>`;
@@ -661,6 +662,15 @@ async function doReturn(id) {
     const r = await api('/api/borrows/' + id + '/return', { method: 'PUT' });
     toast(r.overdue ? `归还成功，逾期 ${r.overdueDays} 天` : '归还成功');
     loadBorrows(); loadBorrowOptions(); loadStats(); loadBooks();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function doRenew(id) {
+  if (!confirm('确认续借？\n应还时间将在原到期日基础上顺延 30 天，每笔借阅只能续借 1 次。')) return;
+  try {
+    const r = await api('/api/borrows/' + id + '/renew', { method: 'PUT' });
+    toast(`续借成功，应还时间延长至 ${fmt(r.dueTime)}`);
+    loadBorrows();
   } catch (e) { toast(e.message, true); }
 }
 

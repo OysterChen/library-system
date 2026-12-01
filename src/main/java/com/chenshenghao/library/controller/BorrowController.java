@@ -5,6 +5,7 @@ import com.chenshenghao.library.common.Result;
 import com.chenshenghao.library.dto.BorrowDTO;
 import com.chenshenghao.library.service.BorrowService;
 import com.chenshenghao.library.vo.BorrowRecordVO;
+import com.chenshenghao.library.vo.RenewResultVO;
 import com.chenshenghao.library.vo.ReturnResultVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -49,6 +50,14 @@ public class BorrowController {
             @Parameter(description = "状态：0 借阅中，1 已归还") @RequestParam(required = false) Integer status,
             @Parameter(description = "只看逾期未还") @RequestParam(required = false) Boolean overdueOnly) {
         return Result.success(borrowService.pageRecords(pageNum, pageSize, readerId, status, overdueOnly));
+    }
+
+    @Operation(summary = "续借",
+            description = "借阅中且未逾期的记录可续借，应还时间在原到期日基础上顺延 30 天；"
+                    + "每笔最多续借 1 次，已逾期需先归还")
+    @PutMapping("/{id}/renew")
+    public Result<RenewResultVO> renew(@Parameter(description = "借阅记录 id") @PathVariable Long id) {
+        return Result.success(borrowService.renew(id));
     }
 
     @Operation(summary = "逾期数量统计", description = "当前逾期未归还的记录数，可用于首页角标")

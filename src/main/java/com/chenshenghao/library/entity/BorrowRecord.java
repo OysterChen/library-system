@@ -34,6 +34,9 @@ public class BorrowRecord {
     /** 0 借阅中 1 已归还 */
     private Integer status;
 
+    /** 已续借次数，规则上限见 BorrowServiceImpl.MAX_RENEW_TIMES */
+    private Integer renewCount;
+
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createTime;
 

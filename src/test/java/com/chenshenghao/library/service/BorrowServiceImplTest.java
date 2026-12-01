@@ -13,6 +13,7 @@ import com.chenshenghao.library.mapper.BorrowRecordMapper;
 import com.chenshenghao.library.mapper.ReaderMapper;
 import com.chenshenghao.library.service.impl.BorrowServiceImpl;
 import com.chenshenghao.library.vo.BorrowRecordVO;
+import com.chenshenghao.library.vo.RenewResultVO;
 import com.chenshenghao.library.vo.ReturnResultVO;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
@@ -280,5 +282,89 @@ class BorrowServiceImplTest {
         assertTrue(vo.getOverdue());
         assertEquals(2, vo.getOverdueDays());
         assertEquals(0, vo.getRemainingDays());
+    }
+
+    // ---------- 续借 ----------
+
+    private BorrowRecord activeRecord(int renewCount, LocalDateTime dueTime) {
+        BorrowRecord r = new BorrowRecord();
+        r.setId(1L);
+        r.setBookId(3L);
+        r.setReaderId(1L);
+        r.setStatus(0);
+        r.setRenewCount(renewCount);
+        r.setDueTime(dueTime);
+        return r;
+    }
+
+    @Test
+    @DisplayName("续借成功：应还时间在原到期日基础上顺延 30 天，续借次数 +1")
+    void renew_success() {
+        LocalDateTime due = LocalDateTime.now().plusDays(10);
+        when(borrowRecordMapper.selectById(1L)).thenReturn(activeRecord(0, due));
+        when(borrowRecordMapper.renewOnce(eq(1L), any(LocalDateTime.class), eq(0))).thenReturn(1);
+
+        RenewResultVO result = borrowService.renew(1L);
+
+        assertEquals(due.plusDays(30), result.getDueTime(), "应从原到期日顺延，而不是从今天起算");
+        assertEquals(1, result.getRenewCount());
+        assertEquals(0, result.getRenewTimesLeft());
+    }
+
+    @Test
+    @DisplayName("已逾期的记录不能续借，提示逾期天数")
+    void renew_reject_overdue() {
+        when(borrowRecordMapper.selectById(1L)).thenReturn(activeRecord(0, LocalDateTime.now().minusDays(3)));
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> borrowService.renew(1L));
+
+        assertTrue(ex.getMessage().contains("逾期"));
+        assertTrue(ex.getMessage().contains("3"));
+        verify(borrowRecordMapper, never()).renewOnce(anyLong(), any(), any());
+    }
+
+    @Test
+    @DisplayName("已归还的记录不能续借")
+    void renew_reject_returned() {
+        BorrowRecord r = activeRecord(0, LocalDateTime.now().plusDays(5));
+        r.setStatus(1);
+        when(borrowRecordMapper.selectById(1L)).thenReturn(r);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> borrowService.renew(1L));
+
+        assertTrue(ex.getMessage().contains("已归还"));
+        verify(borrowRecordMapper, never()).renewOnce(anyLong(), any(), any());
+    }
+
+    @Test
+    @DisplayName("已达续借上限不能再次续借")
+    void renew_reject_limit() {
+        when(borrowRecordMapper.selectById(1L)).thenReturn(activeRecord(1, LocalDateTime.now().plusDays(5)));
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> borrowService.renew(1L));
+
+        assertTrue(ex.getMessage().contains("最多续借"));
+        verify(borrowRecordMapper, never()).renewOnce(anyLong(), any(), any());
+    }
+
+    @Test
+    @DisplayName("乐观锁未命中（并发续借/刚被归还）时拒绝，不重复顺延")
+    void renew_reject_when_concurrent_update_lost() {
+        when(borrowRecordMapper.selectById(1L)).thenReturn(activeRecord(0, LocalDateTime.now().plusDays(5)));
+        when(borrowRecordMapper.renewOnce(anyLong(), any(), any())).thenReturn(0);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> borrowService.renew(1L));
+
+        assertTrue(ex.getMessage().contains("刷新"));
+    }
+
+    @Test
+    @DisplayName("续借不存在的记录抛 404")
+    void renew_record_not_found() {
+        when(borrowRecordMapper.selectById(999L)).thenReturn(null);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> borrowService.renew(999L));
+
+        assertEquals(404, ex.getCode());
     }
 }

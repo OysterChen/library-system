@@ -129,3 +129,6 @@ GET http://localhost:8080/api/borrows/overdue/count
 
 ### ========== 本地模拟逾期（直接改库，省得等 30 天） ==========
 # mysql -u root -p library -e "UPDATE borrow_record SET due_time = DATE_SUB(NOW(), INTERVAL 5 DAY) WHERE id = 1;"
+
+### ========== 续借（应还时间顺延 30 天） ==========
+PUT http://localhost:8080/api/borrows/1/renew

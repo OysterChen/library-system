@@ -31,4 +31,7 @@ public class BorrowRecordVO extends BorrowRecord {
 
     @Schema(description = "距应还还剩天数，已逾期为 0")
     private Long remainingDays;
+
+    @Schema(description = "是否可续借（借阅中、未逾期且未达续借上限）")
+    private Boolean renewable;
 }

@@ -3,6 +3,7 @@ package com.chenshenghao.library.service;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.chenshenghao.library.dto.BorrowDTO;
 import com.chenshenghao.library.vo.BorrowRecordVO;
+import com.chenshenghao.library.vo.RenewResultVO;
 import com.chenshenghao.library.vo.ReturnResultVO;
 
 /**
@@ -23,6 +24,14 @@ public interface BorrowService {
      * @return 归还结果，含是否逾期与逾期天数
      */
     ReturnResultVO returnBook(Long recordId);
+
+    /**
+     * 续借：借阅中且未逾期的记录，应还时间在原到期日基础上顺延一个借期。
+     * 已逾期不允许续借，每笔最多续借 {@code MAX_RENEW_TIMES} 次。
+     *
+     * @return 续借结果，含新的应还时间
+     */
+    RenewResultVO renew(Long recordId);
 
     /**
      * 借阅记录分页，每条记录带书名、读者名和逾期信息

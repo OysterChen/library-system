@@ -15,6 +15,7 @@ import com.chenshenghao.library.mapper.BorrowRecordMapper;
 import com.chenshenghao.library.mapper.ReaderMapper;
 import com.chenshenghao.library.service.BorrowService;
 import com.chenshenghao.library.vo.BorrowRecordVO;
+import com.chenshenghao.library.vo.RenewResultVO;
 import com.chenshenghao.library.vo.ReturnResultVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -43,6 +44,9 @@ public class BorrowServiceImpl implements BorrowService {
 
     /** 借阅期限（天） */
     private static final int BORROW_DAYS = 30;
+
+    /** 每笔借阅最多续借次数 */
+    private static final int MAX_RENEW_TIMES = 1;
 
     private final BookMapper bookMapper;
     private final ReaderMapper readerMapper;
@@ -171,6 +175,42 @@ public class BorrowServiceImpl implements BorrowService {
         return count == null ? 0 : count;
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public RenewResultVO renew(Long recordId) {
+        BorrowRecord record = borrowRecordMapper.selectById(recordId);
+        if (record == null) {
+            throw new BusinessException(404, "借阅记录不存在：id=" + recordId);
+        }
+        if (record.getStatus() != null && record.getStatus() == 1) {
+            throw new BusinessException("该记录已归还，无需续借");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        // 已经逾期的记录必须先还清，否则等于用续借把违约一笔勾销
+        if (record.getDueTime() != null && record.getDueTime().isBefore(now)) {
+            long overdueDays = OverdueCalculator.calc(record.getDueTime(), null, now).overdueDays();
+            throw new BusinessException("该记录已逾期 " + overdueDays + " 天，请先归还后再重新借阅");
+        }
+
+        int used = record.getRenewCount() == null ? 0 : record.getRenewCount();
+        if (used >= MAX_RENEW_TIMES) {
+            throw new BusinessException("每笔借阅最多续借 " + MAX_RENEW_TIMES + " 次，请归还后重新借阅");
+        }
+
+        // 从原应还时间顺延，而不是从今天起算——否则越早续借越吃亏
+        LocalDateTime newDue = record.getDueTime().plusDays(BORROW_DAYS);
+        int affected = borrowRecordMapper.renewOnce(recordId, newDue, used);
+        if (affected == 0) {
+            // 乐观锁没匹配上：要么被人抢先续借，要么记录刚被归还
+            throw new BusinessException("续借失败，记录状态已变化，请刷新后重试");
+        }
+
+        log.info("续借成功 recordId={}, 应还时间 {} -> {}, 第 {} 次",
+                recordId, record.getDueTime(), newDue, used + 1);
+        return new RenewResultVO(recordId, newDue, used + 1, MAX_RENEW_TIMES - (used + 1));
+    }
+
     private BorrowRecordVO toVO(BorrowRecord record, Map<Long, String> bookTitles,
                                 Map<Long, String> readerNames, LocalDateTime now) {
         BorrowRecordVO vo = new BorrowRecordVO();
@@ -182,7 +222,23 @@ public class BorrowServiceImpl implements BorrowService {
         vo.setOverdue(calc.overdue());
         vo.setOverdueDays(calc.overdueDays());
         vo.setRemainingDays(calc.remainingDays());
+        vo.setRenewable(canRenew(record, now));
         return vo;
+    }
+
+    /**
+     * 续借资格判断：借阅中、未逾期、未达续借上限。
+     * 列表展示和续借接口共用同一套判断，避免前端显示了按钮、点了却被拒。
+     */
+    private boolean canRenew(BorrowRecord record, LocalDateTime now) {
+        if (record.getStatus() == null || record.getStatus() != 0) {
+            return false;
+        }
+        if (record.getDueTime() == null || record.getDueTime().isBefore(now)) {
+            return false;
+        }
+        int used = record.getRenewCount() == null ? 0 : record.getRenewCount();
+        return used < MAX_RENEW_TIMES;
     }
 
     private Map<Long, String> batchTitles(List<BorrowRecord> records) {
