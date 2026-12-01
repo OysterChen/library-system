@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>图书管理系统</title>
+<style>
+  :root {
+    --bg: #f4f6f8;
+    --card: #ffffff;
+    --text: #1a1d21;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --primary: #0d9488;
+    --primary-dark: #0f766e;
+    --primary-soft: #ccfbf1;
+    --danger: #dc2626;
+    --danger-soft: #fee2e2;
+    --warn: #d97706;
+    --warn-soft: #fef3c7;
+    --radius: 12px;
+    --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .1);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  header {
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+    padding: 16px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 650; }
+  .brand .dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--primary);
+    box-shadow: 0 0 0 4px var(--primary-soft);
+  }
+  .brand small { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 2px; }
+
+  main { max-width: 1120px; margin: 0 auto; padding: 24px 20px 64px; }
+
+  /* 统计卡片 */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 22px; }
+  .stat {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    box-shadow: var(--shadow);
+    cursor: pointer;
+    transition: border-color .15s, transform .15s;
+  }
+  .stat:hover { border-color: #cbd5e1; transform: translateY(-1px); }
+  .stat .label { color: var(--muted); font-size: 12px; letter-spacing: .3px; }
+  .stat .value { font-size: 26px; font-weight: 680; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .stat.alert .value { color: var(--danger); }
+
+  /* 标签页 */
+  .tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+  .tab {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    padding: 8px 16px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-size: 14px;
+    font-family: inherit;
+    transition: all .15s;
+  }
+  .tab:hover { background: #eceff3; color: var(--text); }
+  .tab.active { background: var(--primary); color: #fff; }
+
+  /* 面板 */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .toolbar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius) var(--radius) 0 0;
+    padding: 12px 14px;
+  }
+
+  input[type=text], input[type=number], input[type=email], select {
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--text);
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 7px 11px;
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input:focus, select:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-soft);
+  }
+  input::placeholder { color: #9ca3af; }
+
+  .btn {
+    font-family: inherit;
+    font-size: 14px;
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--text);
+    padding: 7px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all .15s;
+    white-space: nowrap;
+  }
+  .btn:hover { background: #f8fafc; border-color: #cbd5e1; }
+  .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .btn.primary:hover { background: var(--primary-dark); border-color: var(--primary-dark); }
+  .btn.danger { color: var(--danger); }
+  .btn.danger:hover { background: var(--danger-soft); border-color: #fca5a5; }
+  .btn.sm { padding: 4px 10px; font-size: 13px; border-radius: 6px; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+  .spacer { flex: 1; }
+
+  /* 表格 */
+  .table-wrap {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-top: none;
+    border-radius: 0 0 var(--radius) var(--radius);
+    overflow-x: auto;
+  }
+  table { width: 100%; border-collapse: collapse; min-width: 680px; }
+  th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); }
+  th {
+    font-size: 12px; font-weight: 600; color: var(--muted);
+    letter-spacing: .3px; background: #fafbfc; white-space: nowrap;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: #fafbfc; }
+  td.actions { white-space: nowrap; }
+  td.actions .btn + .btn { margin-left: 6px; }
+
+  .title-cell { font-weight: 560; }
+  .sub { color: var(--muted); font-size: 12px; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .badge {
+    display: inline-block; padding: 1px 9px; border-radius: 999px;
+    font-size: 12px; line-height: 1.7; background: #f1f5f9; color: var(--muted);
+    white-space: nowrap;
+  }
+  .badge.ok { background: var(--primary-soft); color: #0f766e; }
+  .badge.warn { background: var(--warn-soft); color: #b45309; }
+  .badge.danger { background: var(--danger-soft); color: #b91c1c; }
+
+  .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+
+  /* 分页 */
+  .pager {
+    display: flex; align-items: center; justify-content: flex-end; gap: 10px;
+    padding: 12px 4px; color: var(--muted); font-size: 13px;
+  }
+
+  /* 借书区 */
+  .borrow-box {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 14px;
+    margin-bottom: 14px;
+    display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap;
+  }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 12px; color: var(--muted); }
+  .field select { min-width: 200px; }
+
+  .switch { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
+  .switch input { width: 15px; height: 15px; accent-color: var(--primary); }
+
+  /* 弹窗 */
+  .mask {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, .45);
+    display: none; align-items: center; justify-content: center; padding: 20px; z-index: 50;
+  }
+  .mask.show { display: flex; }
+  .modal {
+    background: var(--card); border-radius: 14px; width: 100%; max-width: 460px;
+    box-shadow: 0 20px 40px rgba(15, 23, 42, .2);
+    animation: pop .16s ease-out;
+  }
+  @keyframes pop { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .modal h3 { margin: 0; padding: 18px 20px 0; font-size: 16px; }
+  .modal form { padding: 16px 20px 20px; }
+  .modal .row { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+  .modal .row label { font-size: 13px; color: var(--muted); }
+  .modal .row label .req { color: var(--danger); margin-left: 2px; }
+  .modal .row input, .modal .row select { width: 100%; }
+  .modal .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+
+  /* 提示条 */
+  #toast {
+    position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%) translateY(12px);
+    background: #1f2937; color: #fff; padding: 10px 18px; border-radius: 10px;
+    font-size: 13px; opacity: 0; pointer-events: none; transition: all .22s; z-index: 90;
+    max-width: 90vw;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast.error { background: var(--danger); }
+
+  @media (max-width: 760px) {
+    .stats { grid-template-columns: 1fr; }
+    header { padding: 14px 16px; }
+    main { padding: 16px 12px 48px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand"><span class="dot"></span>图书管理系统<small>Spring Boot + MyBatis-Plus</small></div>
+  <a class="btn sm" href="/swagger-ui/index.html" target="_blank" style="text-decoration:none">接口文档</a>
+</header>
+
+<main>
+  <section class="stats">
+    <div class="stat" onclick="switchTab('books')">
+      <div class="label">馆藏图书</div>
+      <div class="value" id="stat-books">-</div>
+    </div>
+    <div class="stat" onclick="switchTab('readers')">
+      <div class="label">注册读者</div>
+      <div class="value" id="stat-readers">-</div>
+    </div>
+    <div class="stat alert" onclick="switchTab('borrows')">
+      <div class="label">当前逾期</div>
+      <div class="value" id="stat-overdue">-</div>
+    </div>
+  </section>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="books" onclick="switchTab('books')">图书管理</button>
+    <button class="tab" data-tab="readers" onclick="switchTab('readers')">读者管理</button>
+    <button class="tab" data-tab="borrows" onclick="switchTab('borrows')">借阅管理</button>
+  </nav>
+
+  <!-- 图书 -->
+  <section class="panel active" id="panel-books">
+    <div class="toolbar">
+      <input type="text" id="book-title" placeholder="按书名搜索" style="width:200px">
+      <input type="text" id="book-category" placeholder="按分类筛选，如 计算机" style="width:180px">
+      <button class="btn" onclick="searchBooks()">查询</button>
+      <button class="btn" onclick="resetBooks()">重置</button>
+      <span class="spacer"></span>
+      <button class="btn primary" onclick="openBookForm()">+ 新增图书</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>书名</th><th>ISBN</th><th>分类</th><th>库存（可借/总量）</th><th style="width:150px">操作</th></tr>
+        </thead>
+        <tbody id="book-rows"></tbody>
+      </table>
+    </div>
+    <div class="pager" id="book-pager"></div>
+  </section>
+
+  <!-- 读者 -->
+  <section class="panel" id="panel-readers">
+    <div class="toolbar">
+      <input type="text" id="reader-keyword" placeholder="按姓名或读者证号搜索" style="width:240px">
+      <button class="btn" onclick="searchReaders()">查询</button>
+      <button class="btn" onclick="resetReaders()">重置</button>
+      <span class="spacer"></span>
+      <button class="btn primary" onclick="openReaderForm()">+ 新增读者</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>读者证号</th><th>姓名</th><th>联系方式</th><th>状态</th><th style="width:200px">操作</th></tr>
+        </thead>
+        <tbody id="reader-rows"></tbody>
+      </table>
+    </div>
+    <div class="pager" id="reader-pager"></div>
+  </section>
+
+  <!-- 借阅 -->
+  <section class="panel" id="panel-borrows">
+    <div class="borrow-box">
+      <div class="field">
+        <label>选择读者</label>
+        <select id="borrow-reader"></select>
+      </div>
+      <div class="field">
+        <label>选择图书</label>
+        <select id="borrow-book"></select>
+      </div>
+      <button class="btn primary" onclick="doBorrow()">借出</button>
+      <span class="spacer"></span>
+      <label class="switch">
+        <input type="checkbox" id="only-overdue" onchange="toggleOverdue()">只看逾期
+      </label>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>图书</th><th>读者</th><th>借出时间</th><th>应还时间</th><th>状态</th><th style="width:110px">操作</th></tr>
+        </thead>
+        <tbody id="borrow-rows"></tbody>
+      </table>
+    </div>
+    <div class="pager" id="borrow-pager"></div>
+  </section>
+</main>
+
+<!-- 弹窗 -->
+<div class="mask" id="mask" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <h3 id="modal-title"></h3>
+    <form id="modal-form" onsubmit="submitModal(event)">
+      <div id="modal-body"></div>
+      <div class="foot">
+        <button type="button" class="btn" onclick="closeModal()">取消</button>
+        <button type="submit" class="btn primary" id="modal-ok">保存</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const state = {
+  books:   { page: 1, size: 8, title: '', category: '', total: 0, records: [] },
+  readers: { page: 1, size: 8, keyword: '', total: 0, records: [] },
+  borrows: { page: 1, size: 8, overdueOnly: false, total: 0, records: [] },
+  modal: null
+};
+
+/* ---------------- 基础工具 ---------------- */
+async function api(path, { method = 'GET', body } = {}) {
+  const res = await fetch(path, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : {},
+    body: body ? JSON.stringify(body) : undefined
+  });
+  let json;
+  try { json = await res.json(); }
+  catch (e) { throw new Error('服务响应异常（HTTP ' + res.status + '）'); }
+  if (json.code !== 200) throw new Error(json.message || '请求失败');
+  return json.data;
+}
+
+function esc(v) {
+  return String(v == null ? '' : v)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+let toastTimer = null;
+function toast(msg, isError) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'show' + (isError ? ' error' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = ''; }, 2600);
+}
+
+function fmt(t) { return t ? String(t).replace('T', ' ').slice(0, 16) : '-'; }
+
+/* ---------------- 标签页 ---------------- */
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
+  if (name === 'borrows') loadBorrowOptions();
+}
+
+/* ---------------- 统计 ---------------- */
+async function loadStats() {
+  try {
+    const [b, r, o] = await Promise.all([
+      api('/api/books?pageNum=1&pageSize=1'),
+      api('/api/readers?pageNum=1&pageSize=1'),
+      api('/api/borrows/overdue/count')
+    ]);
+    document.getElementById('stat-books').textContent = b.total;
+    document.getElementById('stat-readers').textContent = r.total;
+    document.getElementById('stat-overdue').textContent = o;
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+/* ---------------- 分页 ---------------- */
+function renderPager(elId, page, size, total, onGo) {
+  const pages = Math.max(1, Math.ceil(total / size));
+  const el = document.getElementById(elId);
+  el.innerHTML = `
+    <span>共 ${total} 条 · 第 ${page} / ${pages} 页</span>
+    <button class="btn sm" ${page <= 1 ? 'disabled' : ''} id="${elId}-prev">上一页</button>
+    <button class="btn sm" ${page >= pages ? 'disabled' : ''} id="${elId}-next">下一页</button>`;
+  const prev = document.getElementById(elId + '-prev');
+  const next = document.getElementById(elId + '-next');
+  if (prev) prev.onclick = () => onGo(page - 1);
+  if (next) next.onclick = () => onGo(page + 1);
+}
+
+/* ---------------- 图书 ---------------- */
+async function loadBooks() {
+  const s = state.books;
+  try {
+    const q = new URLSearchParams({ pageNum: s.page, pageSize: s.size });
+    if (s.title) q.set('title', s.title);
+    if (s.category) q.set('category', s.category);
+    const data = await api('/api/books?' + q);
+    s.records = data.records; s.total = data.total;
+
+    document.getElementById('book-rows').innerHTML = data.records.length ? data.records.map(b => `
+      <tr>
+        <td>
+          <div class="title-cell">${esc(b.title)}</div>
+          <div class="sub">${esc(b.author || '-')}${b.publisher ? ' · ' + esc(b.publisher) : ''}</div>
+        </td>
+        <td class="num sub">${esc(b.isbn)}</td>
+        <td><span class="badge">${esc(b.category || '未分类')}</span></td>
+        <td class="num">
+          <span class="badge ${b.availableStock > 0 ? 'ok' : 'danger'}">${b.availableStock} / ${b.totalStock}</span>
+        </td>
+        <td class="actions">
+          <button class="btn sm" onclick="openBookForm(${b.id})">编辑</button>
+          <button class="btn sm danger" onclick="removeBook(${b.id}, '${esc(b.title).replace(/'/g, "\\'")}')">删除</button>
+        </td>
+      </tr>`).join('') : '<tr><td colspan="5" class="empty">暂无图书</td></tr>';
+
+    renderPager('book-pager', s.page, s.size, s.total, p => { s.page = p; loadBooks(); });
+  } catch (e) { toast(e.message, true); }
+}
+
+function searchBooks() {
+  const s = state.books;
+  s.title = document.getElementById('book-title').value.trim();
+  s.category = document.getElementById('book-category').value.trim();
+  s.page = 1;
+  loadBooks();
+}
+function resetBooks() {
+  document.getElementById('book-title').value = '';
+  document.getElementById('book-category').value = '';
+  const s = state.books;
+  s.title = ''; s.category = ''; s.page = 1;
+  loadBooks();
+}
+
+async function openBookForm(id) {
+  let book = { isbn: '', title: '', author: '', publisher: '', category: '', totalStock: 1 };
+  if (id) {
+    try { book = await api('/api/books/' + id); }
+    catch (e) { return toast(e.message, true); }
+  }
+  openModal({
+    title: id ? '编辑图书' : '新增图书',
+    fields: [
+      { name: 'title', label: '书名', required: true },
+      { name: 'isbn', label: 'ISBN', required: true },
+      { name: 'author', label: '作者' },
+      { name: 'publisher', label: '出版社' },
+      { name: 'category', label: '分类' },
+      { name: 'totalStock', label: '馆藏总量', type: 'number', required: true, min: 1 }
+    ],
+    values: book,
+    onSubmit: async v => {
+      if (id) await api('/api/books/' + id, { method: 'PUT', body: v });
+      else await api('/api/books', { method: 'POST', body: v });
+      toast(id ? '修改成功' : '新增成功');
+      loadBooks(); loadStats();
+    }
+  });
+}
+
+async function removeBook(id, title) {
+  if (!confirm(`确定删除《${title}》？\n有未归还记录的图书不允许删除。`)) return;
+  try {
+    await api('/api/books/' + id, { method: 'DELETE' });
+    toast('删除成功');
+    loadBooks(); loadStats();
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ---------------- 读者 ---------------- */
+async function loadReaders() {
+  const s = state.readers;
+  try {
+    const q = new URLSearchParams({ pageNum: s.page, pageSize: s.size });
+    if (s.keyword) q.set('keyword', s.keyword);
+    const data = await api('/api/readers?' + q);
+    s.records = data.records; s.total = data.total;
+
+    document.getElementById('reader-rows').innerHTML = data.records.length ? data.records.map(r => `
+      <tr>
+        <td class="num">${esc(r.readerNo)}</td>
+        <td class="title-cell">${esc(r.name)}</td>
+        <td>
+          <div>${esc(r.phone || '-')}</div>
+          <div class="sub">${esc(r.email || '')}</div>
+        </td>
+        <td><span class="badge ${r.status === 1 ? 'ok' : 'danger'}">${r.status === 1 ? '正常' : '禁用'}</span></td>
+        <td class="actions">
+          <button class="btn sm" onclick="openReaderForm(${r.id})">编辑</button>
+          <button class="btn sm" onclick="toggleReaderStatus(${r.id}, ${r.status})">${r.status === 1 ? '禁用' : '启用'}</button>
+          <button class="btn sm danger" onclick="removeReader(${r.id}, '${esc(r.name).replace(/'/g, "\\'")}')">删除</button>
+        </td>
+      </tr>`).join('') : '<tr><td colspan="5" class="empty">暂无读者</td></tr>';
+
+    renderPager('reader-pager', s.page, s.size, s.total, p => { s.page = p; loadReaders(); });
+  } catch (e) { toast(e.message, true); }
+}
+
+function searchReaders() {
+  const s = state.readers;
+  s.keyword = document.getElementById('reader-keyword').value.trim();
+  s.page = 1;
+  loadReaders();
+}
+function resetReaders() {
+  document.getElementById('reader-keyword').value = '';
+  const s = state.readers;
+  s.keyword = ''; s.page = 1;
+  loadReaders();
+}
+
+async function openReaderForm(id) {
+  let reader = { readerNo: '', name: '', phone: '', email: '', status: 1 };
+  if (id) {
+    try { reader = await api('/api/readers/' + id); }
+    catch (e) { return toast(e.message, true); }
+  }
+  openModal({
+    title: id ? '编辑读者' : '新增读者',
+    fields: [
+      { name: 'readerNo', label: '读者证号', required: true, placeholder: '如 R2024010' },
+      { name: 'name', label: '姓名', required: true },
+      { name: 'phone', label: '手机号', placeholder: '11 位手机号' },
+      { name: 'email', label: '邮箱', type: 'email' },
+      {
+        name: 'status', label: '状态', type: 'select',
+        options: [{ value: 1, label: '正常' }, { value: 0, label: '禁用' }]
+      }
+    ],
+    values: reader,
+    onSubmit: async v => {
+      if (id) await api('/api/readers/' + id, { method: 'PUT', body: v });
+      else await api('/api/readers', { method: 'POST', body: v });
+      toast(id ? '修改成功' : '新增成功');
+      loadReaders(); loadStats();
+    }
+  });
+}
+
+async function toggleReaderStatus(id, status) {
+  try {
+    const reader = await api('/api/readers/' + id);
+    reader.status = status === 1 ? 0 : 1;
+    await api('/api/readers/' + id, { method: 'PUT', body: reader });
+    toast(reader.status === 1 ? '已启用' : '已禁用');
+    loadReaders();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function removeReader(id, name) {
+  if (!confirm(`确定删除读者「${name}」？\n有未归还图书的读者不允许删除。`)) return;
+  try {
+    await api('/api/readers/' + id, { method: 'DELETE' });
+    toast('删除成功');
+    loadReaders(); loadStats();
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ---------------- 借阅 ---------------- */
+async function loadBorrowOptions() {
+  try {
+    const [readers, books] = await Promise.all([
+      api('/api/readers?pageNum=1&pageSize=100'),
+      api('/api/books?pageNum=1&pageSize=100')
+    ]);
+    document.getElementById('borrow-reader').innerHTML =
+      readers.records.filter(r => r.status === 1)
+        .map(r => `<option value="${r.id}">${esc(r.name)}（${esc(r.readerNo)}）</option>`).join('')
+      || '<option value="">暂无可借读者</option>';
+
+    document.getElementById('borrow-book').innerHTML =
+      books.records.filter(b => b.availableStock > 0)
+        .map(b => `<option value="${b.id}">${esc(b.title)}（可借 ${b.availableStock} 本）</option>`).join('')
+      || '<option value="">暂无可借图书</option>';
+  } catch (e) { toast(e.message, true); }
+}
+
+async function loadBorrows() {
+  const s = state.borrows;
+  try {
+    const q = new URLSearchParams({ pageNum: s.page, pageSize: s.size });
+    if (s.overdueOnly) q.set('overdueOnly', 'true');
+    const data = await api('/api/borrows?' + q);
+    s.records = data.records; s.total = data.total;
+
+    document.getElementById('borrow-rows').innerHTML = data.records.length ? data.records.map(r => {
+      const returned = r.status === 1;
+      let badge = '<span class="badge ok">已归还</span>';
+      if (!returned) badge = r.overdue
+        ? `<span class="badge danger">逾期 ${r.overdueDays} 天</span>`
+        : `<span class="badge">借阅中 · 剩 ${r.remainingDays} 天</span>`;
+      return `
+      <tr>
+        <td class="title-cell">${esc(r.bookTitle || '（图书已删除）')}</td>
+        <td>${esc(r.readerName || '-')}</td>
+        <td class="sub">${fmt(r.borrowTime)}</td>
+        <td class="sub">${fmt(r.dueTime)}</td>
+        <td>${badge}</td>
+        <td class="actions">
+          ${returned
+            ? `<span class="sub">${fmt(r.returnTime)} 归还</span>`
+            : `<button class="btn sm primary" onclick="doReturn(${r.id})">归还</button>`}
+        </td>
+      </tr>`;
+    }).join('') : `<tr><td colspan="6" class="empty">${s.overdueOnly ? '当前没有逾期记录' : '暂无借阅记录'}</td></tr>`;
+
+    renderPager('borrow-pager', s.page, s.size, s.total, p => { s.page = p; loadBorrows(); });
+  } catch (e) { toast(e.message, true); }
+}
+
+async function doBorrow() {
+  const bookId = document.getElementById('borrow-book').value;
+  const readerId = document.getElementById('borrow-reader').value;
+  if (!bookId || !readerId) return toast('请先选择读者和图书', true);
+  try {
+    await api('/api/borrows', { method: 'POST', body: { bookId: +bookId, readerId: +readerId } });
+    toast('借出成功，应还期限 30 天');
+    loadBorrows(); loadBorrowOptions(); loadStats(); loadBooks();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function doReturn(id) {
+  if (!confirm('确认归还这本图书？')) return;
+  try {
+    const r = await api('/api/borrows/' + id + '/return', { method: 'PUT' });
+    toast(r.overdue ? `归还成功，逾期 ${r.overdueDays} 天` : '归还成功');
+    loadBorrows(); loadBorrowOptions(); loadStats(); loadBooks();
+  } catch (e) { toast(e.message, true); }
+}
+
+function toggleOverdue() {
+  state.borrows.overdueOnly = document.getElementById('only-overdue').checked;
+  state.borrows.page = 1;
+  loadBorrows();
+}
+
+/* ---------------- 通用弹窗 ---------------- */
+function openModal({ title, fields, values, onSubmit }) {
+  state.modal = { fields, onSubmit };
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-body').innerHTML = fields.map(f => {
+    const val = values[f.name] == null ? '' : values[f.name];
+    if (f.type === 'select') {
+      return `<div class="row">
+        <label>${f.label}${f.required ? '<span class="req">*</span>' : ''}</label>
+        <select name="${f.name}">
+          ${f.options.map(o => `<option value="${o.value}" ${String(o.value) === String(val) ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
+        </select>
+      </div>`;
+    }
+    return `<div class="row">
+      <label>${f.label}${f.required ? '<span class="req">*</span>' : ''}</label>
+      <input name="${f.name}" type="${f.type || 'text'}" value="${esc(val)}"
+             ${f.required ? 'required' : ''} ${f.min ? `min="${f.min}"` : ''}
+             placeholder="${esc(f.placeholder || '')}">
+    </div>`;
+  }).join('');
+  document.getElementById('mask').classList.add('show');
+}
+
+function closeModal() {
+  document.getElementById('mask').classList.remove('show');
+  state.modal = null;
+}
+
+async function submitModal(ev) {
+  ev.preventDefault();
+  if (!state.modal) return;
+  const { fields, onSubmit } = state.modal;
+  const body = {};
+  for (const f of fields) {
+    const el = document.querySelector(`#modal-form [name="${f.name}"]`);
+    let v = el.value;
+    if (f.type === 'number' || f.type === 'select') v = v === '' ? null : Number(v);
+    if (typeof v === 'string') v = v.trim();
+    if (!v && !f.required) continue;
+    body[f.name] = v;
+  }
+  const okBtn = document.getElementById('modal-ok');
+  okBtn.disabled = true;
+  try {
+    await onSubmit(body);
+    closeModal();
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    okBtn.disabled = false;
+  }
+}
+
+/* ---------------- 启动 ---------------- */
+loadStats();
+loadBooks();
+loadReaders();
+loadBorrows();
+</script>
+</body>
+</html>

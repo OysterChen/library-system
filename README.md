@@ -29,6 +29,7 @@
 - **统一响应**：`Result<T>`（code / message / data）
 - **全局异常**：业务异常、参数校验异常、兜底异常统一处理
 - **参数校验**：`@Valid` + 注解约束，拒绝非法入参
+- **前端页面**：单文件 HTML（无构建、无依赖），图书 / 读者 / 借阅三个模块，含搜索、分页、新增编辑弹窗、逾期高亮、还书
 
 ## 数据库设计
 
@@ -111,6 +112,16 @@
 
 计算逻辑抽在 `common/OverdueCalculator`，纯函数、显式传入当前时间，因此可以脱离数据库构造任意时刻做边界单测（`OverdueCalculatorTest` 8 个用例）。
 
+### 前端页面
+
+`src/main/resources/static/index.html` 是单文件页面，由 Spring Boot 静态资源目录直接托管，**不需要 npm、不需要打包**，改完刷新浏览器即可。
+
+- 纯原生 JS + `fetch`，没有框架依赖，断网也能跑
+- 三个标签页：图书管理、读者管理、借阅管理
+- 顶部统计卡片（馆藏 / 读者 / 当前逾期）点击可跳转对应模块
+- 逾期记录红色徽章标出天数，还书时提示逾期情况
+- 所有用户输入渲染前做 HTML 转义，避免 XSS
+
 ## 快速开始
 
 ### 1. 准备数据库
@@ -141,7 +152,7 @@ spring:
 
 或在 IDEA 中运行 `LibrarySystemApplication`。
 
-启动后访问 <http://localhost:8080/api/books> 验证。
+启动后打开 <http://localhost:8080/> 就是管理界面，接口文档在 <http://localhost:8080/swagger-ui/index.html>。
 
 ### 4. 查看接口文档
 
@@ -162,6 +173,7 @@ spring:
 library-system
 ├── sql/schema.sql                      建表脚本 + 初始数据
 ├── http/api-test.http                  接口测试（IDEA HTTP Client）
+├── src/main/resources/static/index.html  管理页面（纯 HTML + fetch，无构建）
 ├── src/main/java/com/chenshenghao/library
 │   ├── LibrarySystemApplication.java   启动类
 │   ├── common/                         统一返回体、业务异常、全局异常处理
@@ -217,4 +229,4 @@ Spring 6 的 Jackson 转换器按规范不写 `charset`，响应头为 `applicat
 - [x] 逾期计算（逾期列表 + 逾期统计 + 还书时返回逾期天数）
 - [ ] 借阅续借
 - [ ] JWT 登录鉴权
-- [ ] 前端页面
+- [x] 前端页面（`static/index.html`，访问根路径即可）
