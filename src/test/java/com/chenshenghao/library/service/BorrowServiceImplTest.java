@@ -1,6 +1,8 @@
 package com.chenshenghao.library.service;
 
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.chenshenghao.library.common.BusinessException;
 import com.chenshenghao.library.dto.BorrowDTO;
 import com.chenshenghao.library.entity.Book;
@@ -10,6 +12,8 @@ import com.chenshenghao.library.mapper.BookMapper;
 import com.chenshenghao.library.mapper.BorrowRecordMapper;
 import com.chenshenghao.library.mapper.ReaderMapper;
 import com.chenshenghao.library.service.impl.BorrowServiceImpl;
+import com.chenshenghao.library.vo.BorrowRecordVO;
+import com.chenshenghao.library.vo.ReturnResultVO;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,6 +23,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -210,5 +215,70 @@ class BorrowServiceImplTest {
                 () -> borrowService.returnBook(999L));
 
         assertEquals(404, ex.getCode());
+    }
+
+    // ---------- 逾期计算 ----------
+
+    @Test
+    @DisplayName("按时归还：返回 overdue=false，逾期天数为 0")
+    void return_on_time_no_overdue() {
+        BorrowRecord record = new BorrowRecord();
+        record.setId(1L);
+        record.setBookId(3L);
+        record.setStatus(0);
+        record.setDueTime(LocalDateTime.now().plusDays(10));
+        when(borrowRecordMapper.selectById(1L)).thenReturn(record);
+        when(bookMapper.restoreStock(3L)).thenReturn(1);
+
+        ReturnResultVO result = borrowService.returnBook(1L);
+
+        assertFalse(result.getOverdue());
+        assertEquals(0, result.getOverdueDays());
+    }
+
+    @Test
+    @DisplayName("逾期归还未还的书：返回实际逾期天数，并回补库存")
+    void return_late_reports_overdue_days() {
+        BorrowRecord record = new BorrowRecord();
+        record.setId(1L);
+        record.setBookId(3L);
+        record.setStatus(0);
+        record.setDueTime(LocalDateTime.now().minusDays(4));
+        when(borrowRecordMapper.selectById(1L)).thenReturn(record);
+        when(bookMapper.restoreStock(3L)).thenReturn(1);
+
+        ReturnResultVO result = borrowService.returnBook(1L);
+
+        assertTrue(result.getOverdue());
+        assertEquals(4, result.getOverdueDays());
+        verify(bookMapper).restoreStock(3L);
+    }
+
+    @Test
+    @DisplayName("借阅记录分页：批量补书名与读者名，并计算逾期字段")
+    void pageRecords_fillsNamesAndOverdue() {
+        BorrowRecord overdue = new BorrowRecord();
+        overdue.setId(1L);
+        overdue.setBookId(3L);
+        overdue.setReaderId(1L);
+        overdue.setStatus(0);
+        overdue.setDueTime(LocalDateTime.now().minusDays(2));
+
+        Page<BorrowRecord> page = new Page<>(1, 10);
+        page.setRecords(List.of(overdue));
+        page.setTotal(1);
+        when(borrowRecordMapper.selectPage(any(Page.class), any(Wrapper.class))).thenReturn(page);
+        when(bookMapper.selectByIds(any())).thenReturn(List.of(book()));
+        when(readerMapper.selectByIds(any())).thenReturn(List.of(normalReader()));
+
+        IPage<BorrowRecordVO> result = borrowService.pageRecords(1, 10, null, 0, null);
+
+        assertEquals(1, result.getTotal());
+        BorrowRecordVO vo = result.getRecords().get(0);
+        assertEquals("Java 并发编程实战", vo.getBookTitle(), "书名应被批量补全");
+        assertEquals("张三", vo.getReaderName(), "读者名应被批量补全");
+        assertTrue(vo.getOverdue());
+        assertEquals(2, vo.getOverdueDays());
+        assertEquals(0, vo.getRemainingDays());
     }
 }

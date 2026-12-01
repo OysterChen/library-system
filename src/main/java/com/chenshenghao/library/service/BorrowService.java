@@ -2,7 +2,8 @@ package com.chenshenghao.library.service;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.chenshenghao.library.dto.BorrowDTO;
-import com.chenshenghao.library.entity.BorrowRecord;
+import com.chenshenghao.library.vo.BorrowRecordVO;
+import com.chenshenghao.library.vo.ReturnResultVO;
 
 /**
  * 借还书业务
@@ -18,11 +19,21 @@ public interface BorrowService {
 
     /**
      * 还书：校验记录状态，改状态 + 回补库存（同一事务）
+     *
+     * @return 归还结果，含是否逾期与逾期天数
      */
-    void returnBook(Long recordId);
+    ReturnResultVO returnBook(Long recordId);
 
     /**
-     * 借阅记录分页
+     * 借阅记录分页，每条记录带书名、读者名和逾期信息
+     *
+     * @param overdueOnly true 时只返回当前逾期未归还的记录
      */
-    IPage<BorrowRecord> pageRecords(long pageNum, long pageSize, Long readerId, Integer status);
+    IPage<BorrowRecordVO> pageRecords(long pageNum, long pageSize, Long readerId, Integer status,
+                                      Boolean overdueOnly);
+
+    /**
+     * 当前逾期未归还的记录数
+     */
+    long countOverdue();
 }
