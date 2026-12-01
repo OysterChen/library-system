@@ -1,0 +1,190 @@
+# 图书管理系统 Library System
+
+基于 **Spring Boot 3.5 + MyBatis-Plus + MySQL 8** 的图书借阅管理系统后端，提供图书维护、读者管理、借书还书等 RESTful 接口。
+
+## 技术栈
+
+| 分类 | 选型 |
+|---|---|
+| 运行环境 | JDK 21 |
+| 框架 | Spring Boot 3.5.16（Spring Framework 6） |
+| ORM | MyBatis-Plus 3.5.12（含分页插件、逻辑删除） |
+| 数据库 | MySQL 8.0 |
+| 校验 | Jakarta Validation（`@Valid` + 全局异常处理） |
+| 测试 | JUnit 5 + Mockito |
+| 构建 | Maven（使用 `mvnw` 包装器，无需本地安装） |
+
+> 为什么不用 Spring Boot 4.x：4.x 基于 Spring Framework 7，MyBatis-Plus、Knife4j 等生态尚未完全跟进，3.5.x 是企业当前主流版本。
+> 为什么 MyBatis-Plus 用 3.5.12 而非最新版：3.5.19 将 `IService` 移到了新的包路径，与主流文档/教程不一致；3.5.12 的 `com.baomidou.mybatisplus.extension.service.IService` 是通用写法。
+
+## 功能
+
+- **图书管理**：分页 + 条件查询（书名模糊 / 分类精确）、详情、新增、修改、删除（逻辑删除）
+- **读者管理**：数据表已建，接口待补充
+- **借书**：校验读者状态、库存、重复借阅，扣减库存并生成借阅记录
+- **还书**：更新记录状态、回补库存
+- **借阅记录**：按读者、状态分页查询
+- **统一响应**：`Result<T>`（code / message / data）
+- **全局异常**：业务异常、参数校验异常、兜底异常统一处理
+- **参数校验**：`@Valid` + 注解约束，拒绝非法入参
+
+## 数据库设计
+
+数据库名：`library`，字符集 `utf8mb4`。建表脚本见 [`sql/schema.sql`](sql/schema.sql)。
+
+### book 图书表
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| id | bigint | 主键，自增 |
+| isbn | varchar(20) | ISBN，唯一索引 |
+| title | varchar(100) | 书名 |
+| author | varchar(50) | 作者 |
+| publisher | varchar(100) | 出版社 |
+| category | varchar(50) | 分类 |
+| total_stock | int | 馆藏总量 |
+| available_stock | int | 可借数量 |
+| create_time / update_time | datetime | 创建 / 更新时间 |
+| deleted | tinyint | 逻辑删除标记，0 正常 1 删除 |
+
+### reader 读者表
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| id | bigint | 主键 |
+| reader_no | varchar(20) | 读者证号，唯一索引 |
+| name | varchar(50) | 姓名 |
+| phone / email | varchar | 联系方式 |
+| status | tinyint | 1 正常 0 禁用 |
+| deleted | tinyint | 逻辑删除 |
+
+### borrow_record 借阅记录表
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| id | bigint | 主键 |
+| book_id | bigint | 图书 ID |
+| reader_id | bigint | 读者 ID |
+| borrow_time | datetime | 借出时间 |
+| due_time | datetime | 应还时间（默认 30 天） |
+| return_time | datetime | 实际归还时间 |
+| status | tinyint | 0 借阅中 1 已归还 |
+
+## 接口列表
+
+统一响应格式：
+
+```json
+{ "code": 200, "message": "success", "data": {} }
+```
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/books` | 分页查询，参数 `pageNum` `pageSize` `title` `category` |
+| GET | `/api/books/{id}` | 图书详情 |
+| POST | `/api/books` | 新增图书 |
+| PUT | `/api/books/{id}` | 修改图书 |
+| DELETE | `/api/books/{id}` | 删除图书（逻辑删除） |
+| POST | `/api/borrows` | 借书，body `{"bookId":1,"readerId":1}` |
+| PUT | `/api/borrows/{id}/return` | 还书 |
+| GET | `/api/borrows` | 借阅记录分页，参数 `readerId` `status` |
+
+完整请求示例见 [`http/api-test.http`](http/api-test.http)，IDEA 中可直接点击运行。
+
+## 快速开始
+
+### 1. 准备数据库
+
+```bash
+mysql -u root -p < sql/schema.sql
+```
+
+脚本会创建 `library` 库、三张表和 6 本示例图书、3 个示例读者。
+
+### 2. 修改数据源
+
+编辑 `src/main/resources/application.yml`：
+
+```yaml
+spring:
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/library?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    password: 你的密码
+```
+
+### 3. 启动
+
+```bash
+./mvnw spring-boot:run
+```
+
+或在 IDEA 中运行 `LibrarySystemApplication`。
+
+启动后访问 <http://localhost:8080/api/books> 验证。
+
+### 4. 跑测试
+
+```bash
+./mvnw test
+```
+
+## 项目结构
+
+```
+library-system
+├── sql/schema.sql                      建表脚本 + 初始数据
+├── http/api-test.http                  接口测试（IDEA HTTP Client）
+├── src/main/java/com/chenshenghao/library
+│   ├── LibrarySystemApplication.java   启动类
+│   ├── common/                         统一返回体、业务异常、全局异常处理
+│   ├── config/                         MyBatis-Plus 分页、跨域、响应字符集
+│   ├── controller/                     BookController、BorrowController
+│   ├── service/                        业务接口与实现
+│   ├── mapper/                         MyBatis-Plus Mapper
+│   ├── entity/                         book / reader / borrow_record 实体
+│   └── dto/                            请求入参对象（带校验注解）
+└── src/test/java/.../service            单元测试
+```
+
+## 关键设计
+
+**1. 库存扣减的并发安全**
+
+没有采用「先查库存再更新」的写法（并发下会超借），而是把判断和扣减压到一条 SQL 里：
+
+```sql
+UPDATE book SET available_stock = available_stock - 1
+WHERE id = #{bookId} AND available_stock > 0 AND deleted = 0
+```
+
+通过**影响行数**判断结果：返回 0 即库存不足。两人同时借最后一本，只有一个能成功。
+
+**2. 借还书事务一致性**
+
+`@Transactional(rollbackFor = Exception.class)` 包住「扣库存 + 写记录」，任一步失败整体回滚，避免库存与记录不一致。
+
+**3. 业务边界**
+
+- ISBN 唯一（应用层查重 + 数据库唯一索引兜底）
+- 同一读者不能重复借同一本未归还的书
+- 已归还的记录不能再次归还
+- 有未归还记录的图书不允许删除
+- 修改馆藏总量时，可借数量重新计算为「新总量 - 已借出数量」，不允许小于已借出数量
+
+**4. 逻辑删除**
+
+`book`、`reader` 使用 `deleted` 字段 + `@TableLogic`，删除只置标记位，MyBatis-Plus 自动为所有查询拼接 `deleted = 0`。
+
+**5. 中文乱码处理**
+
+Spring 6 的 Jackson 转换器按规范不写 `charset`，响应头为 `application/json`，Chrome 会按本地编码（GBK）猜测，导致中文乱码。通过 `CharsetResponseFilter` 包装 `HttpServletResponse`，对 JSON 响应强制追加 `charset=UTF-8`。
+
+## TODO
+
+- [ ] 读者 CRUD 接口
+- [ ] 逾期计算与逾期提醒
+- [ ] 借阅续借
+- [ ] 接口文档（Knife4j / Swagger）
+- [ ] JWT 登录鉴权
+- [ ] 前端页面

@@ -1,0 +1,84 @@
+### ========== 图书：分页查询 ==========
+GET http://localhost:8080/api/books?pageNum=1&pageSize=10
+
+### ========== 图书：条件查询（书名模糊 + 分类精确） ==========
+GET http://localhost:8080/api/books?pageNum=1&pageSize=10&title=Java&category=计算机
+
+### ========== 图书：详情 ==========
+GET http://localhost:8080/api/books/1
+
+### ========== 图书：新增 ==========
+POST http://localhost:8080/api/books
+Content-Type: application/json
+
+{
+  "isbn": "9787111222333",
+  "title": "重构：改善既有代码的设计",
+  "author": "Martin Fowler",
+  "publisher": "人民邮电出版社",
+  "category": "计算机",
+  "totalStock": 3
+}
+
+### ========== 图书：修改 ==========
+PUT http://localhost:8080/api/books/7
+Content-Type: application/json
+
+{
+  "isbn": "9787111222333",
+  "title": "重构（第2版）",
+  "author": "Martin Fowler",
+  "publisher": "人民邮电出版社",
+  "category": "计算机",
+  "totalStock": 5
+}
+
+### ========== 图书：删除（逻辑删除） ==========
+DELETE http://localhost:8080/api/books/7
+
+### ========== 借书 ==========
+POST http://localhost:8080/api/borrows
+Content-Type: application/json
+
+{
+  "bookId": 1,
+  "readerId": 1
+}
+
+### ========== 还书（把上一步返回的 data 填进来） ==========
+PUT http://localhost:8080/api/borrows/1/return
+
+### ========== 借阅记录：按读者查未还的 ==========
+GET http://localhost:8080/api/borrows?pageNum=1&pageSize=10&readerId=1&status=0
+
+### ========== 借阅记录：全部 ==========
+GET http://localhost:8080/api/borrows?pageNum=1&pageSize=10
+
+### ========== 异常场景：ISBN 重复（应返回 400） ==========
+POST http://localhost:8080/api/books
+Content-Type: application/json
+
+{
+  "isbn": "9787111213826",
+  "title": "重复的书",
+  "totalStock": 1
+}
+
+### ========== 异常场景：书名为空（应返回 400） ==========
+POST http://localhost:8080/api/books
+Content-Type: application/json
+
+{
+  "isbn": "9787111000001",
+  "title": "",
+  "totalStock": 1
+}
+
+### ========== 异常场景：库存借光（多借几次就会 400） ==========
+POST http://localhost:8080/api/borrows
+Content-Type: application/json
+
+{
+  "bookId": 3,
+  "readerId": 2
+}
