@@ -288,6 +288,74 @@ java.lang.NoSuchMethodError:
 
 ---
 
+## 案例 6：逻辑删除和唯一索引打架，插入直接 500
+
+**现象**
+
+读者模块写完后实测，新增读者返回：
+
+```json
+{ "code": 500, "message": "系统繁忙，请稍后再试" }
+```
+
+日志里是：
+
+```
+DuplicateKeyException: Duplicate entry 'R2024999' for key 'reader.uk_reader_no'
+```
+
+诡异的是：列表里根本查不到 `R2024999` 这个读者。
+
+**我的提问**
+
+"接口里已经做了证号查重，查不到重复才 insert，为什么数据库还是报唯一键冲突？"
+
+**AI 的方案**
+
+AI 让先确认库里到底有没有这条记录：
+
+```sql
+SELECT id, reader_no, deleted FROM reader WHERE reader_no = 'R2024999';
+```
+
+结果：有，`deleted = 1`。上一轮测试点删除时，MyBatis-Plus 的 `@TableLogic` 把它改成了 `deleted = 1`，记录还在表里。
+
+根因链条一下就串起来了：
+
+1. 应用层查重走 `this.count(...)`，MyBatis-Plus 会自动拼上 `deleted = 0`
+2. 已删除的记录查不到 → 认为证号可用 → 执行 insert
+3. 数据库的 `uk_reader_no` 唯一索引**不认识逻辑删除**，`deleted = 1` 的行照样占着索引
+4. 插入失败 → 抛 `DuplicateKeyException` → 兜底 handler 当成未知异常返回 500
+
+**我的判断**
+
+这是"逻辑删除"和"唯一约束"这对设计的天然矛盾，不是偶发 bug。三条路：
+
+- 唯一索引改成 `(reader_no, deleted)` 联合唯一 → 只要删两次（两条 deleted=1）就再次冲突，治标不治本
+- 删记录时把 `reader_no` 改写成 `R2024999_deleted_时间戳` → 破坏可追溯性
+- **应用层查重时穿透逻辑删除** → 已用过的证号一律不允许复用，符合图书馆证号的实际业务语义
+
+选了第三条。自定义 SQL 手写 count，绕开 `@TableLogic` 的自动拼接：
+
+```java
+@Select("SELECT COUNT(*) FROM reader WHERE reader_no = #{readerNo}")
+long countByReaderNoIgnoreLogicDelete(@Param("readerNo") String readerNo);
+```
+
+`BookMapper` 的 ISBN 有完全一样的问题，顺手补了对称的 `countByIsbnIgnoreLogicDelete`，别等它爆。
+
+顺带把错误提示写清楚："读者证号已存在（含已删除的读者）：R2024999"——用户看到"我明明删了"的时候，需要知道为什么。
+
+**最终方案**
+
+查重穿透逻辑删除 + 提示信息说明原因。重跑 19 个接口用例全绿，其中第 18 条专门验证"用已删除的证号新增会被拦下"。
+
+**沉淀**
+
+**有唯一索引的字段，只要表用了逻辑删除，应用层查重就必须绕开 `@TableLogic`。** 这两个机制各自都对，凑一起就是对不上——数据库管的是物理行的唯一性，MyBatis-Plus 管的是逻辑行的可见性，中间这道缝要自己补。
+
+---
+
 ## 我的 AI 使用原则
 
 这五轮下来，总结成四条：

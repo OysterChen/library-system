@@ -58,7 +58,7 @@ class BookServiceImplTest {
     @Test
     @DisplayName("新增成功：可借数量自动等于馆藏总量")
     void create_success() {
-        when(bookMapper.selectCount(any(Wrapper.class))).thenReturn(0L);
+        when(bookMapper.countByIsbnIgnoreLogicDelete("9787000000001")).thenReturn(0L);
         when(bookMapper.insert(any(Book.class))).thenReturn(1);
 
         bookService.createBook(dto("9787000000001", 5));
@@ -73,9 +73,9 @@ class BookServiceImplTest {
     }
 
     @Test
-    @DisplayName("新增失败：ISBN 已存在")
+    @DisplayName("新增失败：ISBN 已存在（含已逻辑删除的图书）")
     void create_duplicate_isbn() {
-        when(bookMapper.selectCount(any(Wrapper.class))).thenReturn(1L);
+        when(bookMapper.countByIsbnIgnoreLogicDelete("9787111213826")).thenReturn(1L);
 
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> bookService.createBook(dto("9787111213826", 1)));
@@ -112,7 +112,7 @@ class BookServiceImplTest {
         old.setTotalStock(5);
         old.setAvailableStock(2); // 已借出 3
         when(bookMapper.selectById(1L)).thenReturn(old);
-        when(bookMapper.selectCount(any(Wrapper.class))).thenReturn(0L);
+        // ISBN 未改动，不会走查重
         when(bookMapper.updateById(any(Book.class))).thenReturn(1);
 
         bookService.updateBook(1L, dto("9787111213826", 10));

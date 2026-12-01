@@ -82,3 +82,41 @@ Content-Type: application/json
   "bookId": 3,
   "readerId": 2
 }
+
+### ========== 读者：分页查询（keyword 同时匹配姓名和证号） ==========
+GET http://localhost:8080/api/readers?pageNum=1&pageSize=10
+
+### ========== 读者：新增 ==========
+POST http://localhost:8080/api/readers
+Content-Type: application/json
+
+{
+  "readerNo": "R2024010",
+  "name": "赵六",
+  "phone": "13800138000",
+  "email": "zhaoliu@example.com"
+}
+
+### ========== 读者：修改 ==========
+PUT http://localhost:8080/api/readers/4
+Content-Type: application/json
+
+{
+  "readerNo": "R2024010",
+  "name": "赵六（改名）",
+  "phone": "13900139000",
+  "status": 1
+}
+
+### ========== 读者：暂无未还图书时可删除 ==========
+DELETE http://localhost:8080/api/readers/4
+
+### ========== 异常场景：手机号格式不对（应返回 400） ==========
+POST http://localhost:8080/api/readers
+Content-Type: application/json
+
+{
+  "readerNo": "R2024011",
+  "name": "手机号错误",
+  "phone": "123"
+}

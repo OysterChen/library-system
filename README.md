@@ -21,7 +21,7 @@
 ## 功能
 
 - **图书管理**：分页 + 条件查询（书名模糊 / 分类精确）、详情、新增、修改、删除（逻辑删除）
-- **读者管理**：数据表已建，接口待补充
+- **读者管理**：分页 + 关键字（姓名/证号）查询、详情、新增、修改、删除；证号查重穿透逻辑删除，有未还图书不允许删除
 - **借书**：校验读者状态、库存、重复借阅，扣减库存并生成借阅记录
 - **还书**：更新记录状态、回补库存
 - **借阅记录**：按读者、状态分页查询
@@ -86,6 +86,11 @@
 | POST | `/api/books` | 新增图书 |
 | PUT | `/api/books/{id}` | 修改图书 |
 | DELETE | `/api/books/{id}` | 删除图书（逻辑删除） |
+| GET | `/api/readers` | 读者分页查询，参数 `pageNum` `pageSize` `keyword` `status` |
+| GET | `/api/readers/{id}` | 读者详情 |
+| POST | `/api/readers` | 新增读者，`readerNo` `name` 必填，`phone` 校验手机号格式 |
+| PUT | `/api/readers/{id}` | 修改读者 |
+| DELETE | `/api/readers/{id}` | 删除读者（有未还图书时拒绝） |
 | POST | `/api/borrows` | 借书，body `{"bookId":1,"readerId":1}` |
 | PUT | `/api/borrows/{id}/return` | 还书 |
 | GET | `/api/borrows` | 借阅记录分页，参数 `readerId` `status` |
@@ -194,7 +199,7 @@ Spring 6 的 Jackson 转换器按规范不写 `charset`，响应头为 `applicat
 
 ## TODO
 
-- [ ] 读者 CRUD 接口
+- [x] 读者 CRUD 接口
 - [ ] 逾期计算与逾期提醒
 - [ ] 借阅续借
 - [ ] JWT 登录鉴权

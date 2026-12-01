@@ -46,10 +46,10 @@ public class BookServiceImpl extends ServiceImpl<BookMapper, Book> implements Bo
 
     @Override
     public Long createBook(BookDTO dto) {
-        // ISBN 业务唯一，先查再插（并发极端情况下还有数据库唯一索引兜底）
-        long sameIsbn = this.count(new LambdaQueryWrapper<Book>().eq(Book::getIsbn, dto.getIsbn()));
+        // 穿透逻辑删除查重：已删除的 ISBN 仍占用数据库唯一索引
+        long sameIsbn = baseMapper.countByIsbnIgnoreLogicDelete(dto.getIsbn());
         if (sameIsbn > 0) {
-            throw new BusinessException("ISBN 已存在：" + dto.getIsbn());
+            throw new BusinessException("ISBN 已存在（含已删除的图书）：" + dto.getIsbn());
         }
 
         Book book = new Book();
@@ -64,12 +64,12 @@ public class BookServiceImpl extends ServiceImpl<BookMapper, Book> implements Bo
     public void updateBook(Long id, BookDTO dto) {
         Book old = this.getBook(id);
 
-        // ISBN 冲突检查，要排除自己
-        long sameIsbn = this.count(new LambdaQueryWrapper<Book>()
-                .eq(Book::getIsbn, dto.getIsbn())
-                .ne(Book::getId, id));
-        if (sameIsbn > 0) {
-            throw new BusinessException("ISBN 已被其他图书占用：" + dto.getIsbn());
+        // ISBN 没变就不用查重；变了才检查是否被占用
+        if (!dto.getIsbn().equals(old.getIsbn())) {
+            long sameIsbn = baseMapper.countByIsbnIgnoreLogicDelete(dto.getIsbn());
+            if (sameIsbn > 0) {
+                throw new BusinessException("ISBN 已被占用（含已删除的图书）：" + dto.getIsbn());
+            }
         }
 
         // 已借出数量 = 原总量 - 原可借量，修改总量时不能把已借出的书"改没了"

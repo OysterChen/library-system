@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.chenshenghao.library.entity.Book;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 /**
@@ -33,4 +34,11 @@ public interface BookMapper extends BaseMapper<Book> {
     @Update("UPDATE book SET available_stock = available_stock + 1 " +
             "WHERE id = #{bookId} AND available_stock < total_stock AND deleted = 0")
     int restoreStock(@Param("bookId") Long bookId);
+
+    /**
+     * 统计某 ISBN 的记录数，【包含已逻辑删除的】。
+     * 原因同 ReaderMapper：唯一索引不管逻辑删除，已删除的 ISBN 仍占用索引。
+     */
+    @Select("SELECT COUNT(*) FROM book WHERE isbn = #{isbn}")
+    long countByIsbnIgnoreLogicDelete(@Param("isbn") String isbn);
 }
