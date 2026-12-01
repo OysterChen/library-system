@@ -25,4 +25,12 @@ public interface ReaderService extends IService<Reader> {
      * 删除读者：存在未归还记录时拒绝
      */
     void deleteReader(Long id);
+
+    /**
+     * 管理员把指定读者的登录密码重置为初始密码。
+     * 读者忘了密码、管理员电话通知，都走这条。
+     *
+     * @return 重置后的密码（课程演示环境直接回显，方便管理员转告）
+     */
+    String resetPassword(Long readerId);
 }

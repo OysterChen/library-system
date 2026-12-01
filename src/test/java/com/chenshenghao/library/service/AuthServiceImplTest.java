@@ -3,6 +3,7 @@ package com.chenshenghao.library.service;
 import com.chenshenghao.library.common.BusinessException;
 import com.chenshenghao.library.common.JwtUtil;
 import com.chenshenghao.library.common.Role;
+import com.chenshenghao.library.dto.ChangePasswordDTO;
 import com.chenshenghao.library.dto.LoginDTO;
 import com.chenshenghao.library.entity.Reader;
 import com.chenshenghao.library.entity.User;
@@ -13,6 +14,7 @@ import com.chenshenghao.library.vo.LoginVO;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -146,5 +148,67 @@ class AuthServiceImplTest {
 
         assertTrue(ex.getMessage().contains("禁用"));
         verify(jwtUtil, never()).createToken(any());
+    }
+
+    // ---------- 修改密码 ----------
+
+    private ChangePasswordDTO pwd(String oldPwd, String newPwd) {
+        ChangePasswordDTO d = new ChangePasswordDTO();
+        d.setOldPassword(oldPwd);
+        d.setNewPassword(newPwd);
+        return d;
+    }
+
+    @Test
+    @DisplayName("改密码：旧密码正确时写入新密文")
+    void changePassword_success() {
+        when(userMapper.selectById(1L)).thenReturn(user("admin", Role.ADMIN, null, 1));
+        when(passwordEncoder.matches("123456", "$2a$10$hash")).thenReturn(true);
+        when(passwordEncoder.matches("newpass1", "$2a$10$hash")).thenReturn(false);
+        when(passwordEncoder.encode("newpass1")).thenReturn("$2a$10$newhash");
+
+        authService.changePassword(1L, pwd("123456", "newpass1"));
+
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userMapper).updateById(captor.capture());
+        assertEquals(1L, captor.getValue().getId());
+        assertEquals("$2a$10$newhash", captor.getValue().getPassword(), "库里只能存新密码的密文");
+    }
+
+    @Test
+    @DisplayName("改密码：旧密码不对时拒绝，且不落库")
+    void changePassword_wrongOldPassword() {
+        when(userMapper.selectById(1L)).thenReturn(user("admin", Role.ADMIN, null, 1));
+        when(passwordEncoder.matches("wrong", "$2a$10$hash")).thenReturn(false);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> authService.changePassword(1L, pwd("wrong", "newpass1")));
+
+        assertTrue(ex.getMessage().contains("当前密码不正确"));
+        verify(userMapper, never()).updateById(any(User.class));
+    }
+
+    @Test
+    @DisplayName("改密码：新密码和旧密码相同时拒绝")
+    void changePassword_sameAsOld() {
+        when(userMapper.selectById(1L)).thenReturn(user("admin", Role.ADMIN, null, 1));
+        when(passwordEncoder.matches("123456", "$2a$10$hash")).thenReturn(true);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> authService.changePassword(1L, pwd("123456", "123456")));
+
+        assertTrue(ex.getMessage().contains("不能与当前密码相同"));
+        verify(userMapper, never()).updateById(any(User.class));
+    }
+
+    @Test
+    @DisplayName("改密码：账号不存在时抛 404")
+    void changePassword_userNotFound() {
+        when(userMapper.selectById(99L)).thenReturn(null);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> authService.changePassword(99L, pwd("123456", "newpass1")));
+
+        assertEquals(404, ex.getCode());
     }
 }

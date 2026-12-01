@@ -145,3 +145,17 @@ Content-Type: application/json
 ### ========== 认证：当前用户 ==========
 GET http://localhost:8080/api/auth/me
 Authorization: Bearer 把上一步返回的 token 粘到这里
+
+### ========== 修改自己的密码（需带 token） ==========
+PUT http://localhost:8080/api/auth/password
+Authorization: Bearer 登录拿到的 token
+Content-Type: application/json
+
+{
+  "oldPassword": "123456",
+  "newPassword": "newpass123"
+}
+
+### ========== 管理员重置读者密码（仅管理员） ==========
+PUT http://localhost:8080/api/readers/1/password/reset
+Authorization: Bearer 管理员的 token

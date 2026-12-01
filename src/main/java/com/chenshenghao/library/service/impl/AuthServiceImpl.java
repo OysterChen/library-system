@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.chenshenghao.library.common.BusinessException;
 import com.chenshenghao.library.common.JwtUtil;
 import com.chenshenghao.library.common.LoginUser;
+import com.chenshenghao.library.dto.ChangePasswordDTO;
 import com.chenshenghao.library.dto.LoginDTO;
 import com.chenshenghao.library.entity.Reader;
 import com.chenshenghao.library.entity.User;
@@ -59,5 +60,28 @@ public class AuthServiceImpl implements AuthService {
         log.info("登录成功 username={}, role={}", user.getUsername(), user.getRole());
         return new LoginVO(token, user.getId(), user.getUsername(), displayName,
                 user.getRole(), user.getReaderId(), jwtUtil.getExpireSeconds());
+    }
+
+    @Override
+    public void changePassword(Long userId, ChangePasswordDTO dto) {
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new BusinessException(404, "账号不存在");
+        }
+
+        // 必须先验旧密码：不然谁捡到一台没锁屏的电脑就能把别人密码改掉
+        if (!passwordEncoder.matches(dto.getOldPassword(), user.getPassword())) {
+            throw new BusinessException("当前密码不正确");
+        }
+        if (passwordEncoder.matches(dto.getNewPassword(), user.getPassword())) {
+            throw new BusinessException("新密码不能与当前密码相同");
+        }
+
+        User update = new User();
+        update.setId(userId);
+        update.setPassword(passwordEncoder.encode(dto.getNewPassword()));
+        userMapper.updateById(update);
+
+        log.info("修改密码成功 username={}", user.getUsername());
     }
 }

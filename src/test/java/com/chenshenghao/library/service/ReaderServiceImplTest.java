@@ -325,4 +325,50 @@ class ReaderServiceImplTest {
 
         assertEquals(404, ex.getCode());
     }
+
+    // ---------- 管理员重置密码 ----------
+
+    @Test
+    @DisplayName("重置密码：把账号密码打回初始值，并顺带恢复启用状态")
+    void resetPassword_overwritesHash() {
+        when(readerMapper.selectById(5L)).thenReturn(existing(5L, "R2024005", 1));
+        User account = new User();
+        account.setId(8L);
+        account.setUsername("R2024005");
+        account.setPassword("$2a$10$oldhash");
+        account.setStatus(0);
+        when(userMapper.selectByReaderIdIgnoreLogicDelete(5L)).thenReturn(account);
+
+        String pwd = readerService.resetPassword(5L);
+
+        assertEquals("123456", pwd, "演示环境直接回显初始密码，方便管理员转告");
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userMapper).overwriteAccount(captor.capture());
+        assertEquals("$2a$10$encoded", captor.getValue().getPassword(), "重置必须覆盖成初始密码的密文");
+        assertEquals(1, captor.getValue().getStatus(), "重置密码同时解锁账号");
+    }
+
+    @Test
+    @DisplayName("重置密码：读者从来没有账号时顺手补建一个")
+    void resetPassword_createsMissingAccount() {
+        when(readerMapper.selectById(5L)).thenReturn(existing(5L, "R2024005", 1));
+        when(userMapper.selectByReaderIdIgnoreLogicDelete(5L)).thenReturn(null);
+        when(userMapper.selectByUsernameIgnoreLogicDelete("R2024005")).thenReturn(null);
+
+        readerService.resetPassword(5L);
+
+        verify(userMapper).insert(any(User.class));
+    }
+
+    @Test
+    @DisplayName("重置密码：读者不存在时抛 404")
+    void resetPassword_readerNotFound() {
+        when(readerMapper.selectById(404L)).thenReturn(null);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> readerService.resetPassword(404L));
+
+        assertEquals(404, ex.getCode());
+        verify(userMapper, never()).overwriteAccount(any());
+    }
 }

@@ -127,6 +127,31 @@ public class ReaderServiceImpl extends ServiceImpl<ReaderMapper, Reader> impleme
         userMapper.removeByReaderId(id);
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public String resetPassword(Long readerId) {
+        Reader reader = this.getReader(readerId);
+
+        User account = userMapper.selectByReaderIdIgnoreLogicDelete(readerId);
+        if (account == null) {
+            // 历史数据里可能有没开过账号的读者，重置时顺手补一个
+            createAccountFor(reader);
+            return DEFAULT_PASSWORD;
+        }
+
+        account.setReaderId(reader.getId());
+        account.setName(reader.getName());
+        account.setUsername(reader.getReaderNo());
+        account.setRole(Role.READER);
+        account.setStatus(1);
+        // 重置就是要把密码打回初始值，这里和改资料不同，必须覆盖密码
+        account.setPassword(passwordEncoder.encode(DEFAULT_PASSWORD));
+        userMapper.overwriteAccount(account);
+
+        log.info("管理员重置了读者 {} 的登录密码", reader.getReaderNo());
+        return DEFAULT_PASSWORD;
+    }
+
     /**
      * 给新读者建登录账号：账号 = 读者证号，初始密码 = {@link #DEFAULT_PASSWORD}。
      *

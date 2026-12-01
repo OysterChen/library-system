@@ -275,6 +275,7 @@
   <div class="user-area">
     <span class="who" id="who"></span>
     <a class="btn sm" href="/swagger-ui/index.html" target="_blank">接口文档</a>
+    <button class="btn sm" onclick="openPasswordForm()">修改密码</button>
     <button class="btn sm" onclick="logout()">退出</button>
   </div>
 </header>
@@ -441,6 +442,39 @@ function logout() {
 
 function showLogin() {
   document.getElementById('login-mask').classList.remove('hide');
+}
+
+/* 修改自己的密码：改完强制重新登录，避免旧 token 继续用 */
+function openPasswordForm() {
+  openModal({
+    title: '修改密码',
+    fields: [
+      { name: 'oldPassword', label: '当前密码', type: 'password', required: true, placeholder: '登录时用的密码' },
+      { name: 'newPassword', label: '新密码', type: 'password', required: true, placeholder: '6~20 位' },
+      { name: 'confirmPassword', label: '确认新密码', type: 'password', required: true, placeholder: '再输入一次' }
+    ],
+    values: {},
+    onSubmit: async v => {
+      if (v.newPassword !== v.confirmPassword) throw new Error('两次输入的新密码不一致');
+      if (v.newPassword.length < 6) throw new Error('新密码至少 6 位');
+      await api('/api/auth/password', {
+        method: 'PUT',
+        body: { oldPassword: v.oldPassword, newPassword: v.newPassword }
+      });
+      toast('密码已修改，请用新密码重新登录');
+      // JWT 无状态，旧 token 到期前仍有效，所以主动退出让用户重新验证
+      setTimeout(() => logout(), 1200);
+    }
+  });
+}
+
+/* 管理员重置读者的密码 */
+async function resetReaderPassword(id, readerNo, name) {
+  if (!confirm(`确定把读者「${name}」的密码重置为 123456？`)) return;
+  try {
+    await api('/api/readers/' + id + '/password/reset', { method: 'PUT' });
+    toast(`已重置，${readerNo} 的新密码是 123456`);
+  } catch (e) { toast(e.message, true); }
 }
 
 /* ---------------- 基础工具 ---------------- */
@@ -663,6 +697,7 @@ async function loadReaders() {
         <td><span class="badge ${r.status === 1 ? 'ok' : 'danger'}">${r.status === 1 ? '正常' : '禁用'}</span></td>
         <td class="actions">
           <button class="btn sm" onclick="openReaderForm(${r.id})">编辑</button>
+          <button class="btn sm" onclick="resetReaderPassword(${r.id}, '${esc(r.readerNo)}', '${esc(r.name).replace(/'/g, "\\'")}')">重置密码</button>
           <button class="btn sm" onclick="toggleReaderStatus(${r.id}, ${r.status})">${r.status === 1 ? '禁用' : '启用'}</button>
           <button class="btn sm danger" onclick="removeReader(${r.id}, '${esc(r.name).replace(/'/g, "\\'")}')">删除</button>
         </td>

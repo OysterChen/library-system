@@ -62,4 +62,11 @@ public class ReaderController {
         readerService.deleteReader(id);
         return Result.success();
     }
+
+    @Operation(summary = "重置读者登录密码",
+            description = "管理员把读者的密码重置为初始密码 123456，适用于读者忘记密码")
+    @PutMapping("/{id}/password/reset")
+    public Result<String> resetPassword(@Parameter(description = "读者 id") @PathVariable Long id) {
+        return Result.success(readerService.resetPassword(id));
+    }
 }
