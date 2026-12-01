@@ -5,7 +5,9 @@ import com.chenshenghao.library.common.BusinessException;
 import com.chenshenghao.library.common.JwtUtil;
 import com.chenshenghao.library.common.LoginUser;
 import com.chenshenghao.library.dto.LoginDTO;
+import com.chenshenghao.library.entity.Reader;
 import com.chenshenghao.library.entity.User;
+import com.chenshenghao.library.mapper.ReaderMapper;
 import com.chenshenghao.library.mapper.UserMapper;
 import com.chenshenghao.library.service.AuthService;
 import com.chenshenghao.library.vo.LoginVO;
@@ -20,6 +22,7 @@ import org.springframework.stereotype.Service;
 public class AuthServiceImpl implements AuthService {
 
     private final UserMapper userMapper;
+    private final ReaderMapper readerMapper;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
 
@@ -37,12 +40,24 @@ public class AuthServiceImpl implements AuthService {
             throw new BusinessException("该账号已被禁用，请联系管理员");
         }
 
-        LoginUser loginUser = new LoginUser(user.getId(), user.getUsername(), user.getName(),
+        // 读者角色的显示名以 reader 表为准：
+        // 读者资料被管理员改过名之后，sys_user.name 可能还是旧值，
+        // 直接拿账号表的冗余字段显示会出现「登录叫张三、借阅记录叫小猫咪」的割裂
+        String displayName = user.getName();
+        if (user.getReaderId() != null) {
+            Reader reader = readerMapper.selectById(user.getReaderId());
+            if (reader == null) {
+                throw new BusinessException("该账号关联的读者已被删除，请联系管理员");
+            }
+            displayName = reader.getName();
+        }
+
+        LoginUser loginUser = new LoginUser(user.getId(), user.getUsername(), displayName,
                 user.getRole(), user.getReaderId());
         String token = jwtUtil.createToken(loginUser);
 
         log.info("登录成功 username={}, role={}", user.getUsername(), user.getRole());
-        return new LoginVO(token, user.getId(), user.getUsername(), user.getName(),
+        return new LoginVO(token, user.getId(), user.getUsername(), displayName,
                 user.getRole(), user.getReaderId(), jwtUtil.getExpireSeconds());
     }
 }
