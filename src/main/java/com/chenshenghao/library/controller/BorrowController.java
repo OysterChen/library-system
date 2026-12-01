@@ -1,7 +1,10 @@
 package com.chenshenghao.library.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.chenshenghao.library.common.BusinessException;
+import com.chenshenghao.library.common.LoginUser;
 import com.chenshenghao.library.common.Result;
+import com.chenshenghao.library.common.UserContext;
 import com.chenshenghao.library.dto.BorrowDTO;
 import com.chenshenghao.library.service.BorrowService;
 import com.chenshenghao.library.vo.BorrowRecordVO;
@@ -15,9 +18,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * 借还书接口
+ * 借还书接口。
+ *
+ * 权限差异都收口在这里：管理员可以操作所有人，
+ * 读者只能操作自己，且 readerId 一律取自 token，不信前端传的。
  */
-@Tag(name = "02. 借阅管理", description = "借书、还书、借阅记录与逾期查询")
+@Tag(name = "02. 借阅管理", description = "借书、还书、续借、借阅记录与逾期查询")
 @RestController
 @RequestMapping("/api/borrows")
 @RequiredArgsConstructor
@@ -26,9 +32,20 @@ public class BorrowController {
     private final BorrowService borrowService;
 
     @Operation(summary = "借书",
-            description = "校验读者状态、图书库存、是否重复借阅；扣库存与写记录在同一事务中")
+            description = "校验读者状态、图书库存、是否重复借阅；扣库存与写记录在同一事务中。"
+                    + "读者身份借书时忽略请求体里的 readerId，一律记在自己名下")
     @PostMapping
     public Result<Long> borrow(@Valid @RequestBody BorrowDTO dto) {
+        LoginUser user = UserContext.require();
+        if (user.isReader()) {
+            // 不能让读者改请求体替别人借书，一律按 token 里的身份记
+            if (user.getReaderId() == null) {
+                throw new BusinessException("当前账号未关联读者信息，请联系管理员");
+            }
+            dto.setReaderId(user.getReaderId());
+        } else if (dto.getReaderId() == null) {
+            throw new BusinessException("请选择借阅读者");
+        }
         return Result.success(borrowService.borrow(dto));
     }
 
@@ -36,33 +53,45 @@ public class BorrowController {
             description = "按借阅记录 id 归还，重复归还会被拒绝；返回是否逾期及逾期天数")
     @PutMapping("/{id}/return")
     public Result<ReturnResultVO> returnBook(@Parameter(description = "借阅记录 id") @PathVariable Long id) {
+        checkOwnership(id);
         return Result.success(borrowService.returnBook(id));
     }
 
+    @Operation(summary = "续借",
+            description = "借阅中且未逾期的记录可续借，应还时间在原到期日基础上顺延 30 天；每笔最多 1 次")
+    @PutMapping("/{id}/renew")
+    public Result<RenewResultVO> renew(@Parameter(description = "借阅记录 id") @PathVariable Long id) {
+        checkOwnership(id);
+        return Result.success(borrowService.renew(id));
+    }
+
     @Operation(summary = "借阅记录分页",
-            description = "可按读者 id、状态（0 借阅中 / 1 已归还）过滤；每条记录带书名、读者名、"
-                    + "逾期标记、逾期天数与剩余天数。overdueOnly=true 只看当前逾期未归还的记录")
+            description = "读者只能看到自己的记录；管理员可按 readerId 过滤，overdueOnly=true 只看逾期未还")
     @GetMapping
     public Result<IPage<BorrowRecordVO>> page(
             @Parameter(description = "页码") @RequestParam(defaultValue = "1") long pageNum,
             @Parameter(description = "每页条数") @RequestParam(defaultValue = "10") long pageSize,
-            @Parameter(description = "读者 id") @RequestParam(required = false) Long readerId,
+            @Parameter(description = "读者 id（仅管理员有效）") @RequestParam(required = false) Long readerId,
             @Parameter(description = "状态：0 借阅中，1 已归还") @RequestParam(required = false) Integer status,
             @Parameter(description = "只看逾期未还") @RequestParam(required = false) Boolean overdueOnly) {
-        return Result.success(borrowService.pageRecords(pageNum, pageSize, readerId, status, overdueOnly));
-    }
-
-    @Operation(summary = "续借",
-            description = "借阅中且未逾期的记录可续借，应还时间在原到期日基础上顺延 30 天；"
-                    + "每笔最多续借 1 次，已逾期需先归还")
-    @PutMapping("/{id}/renew")
-    public Result<RenewResultVO> renew(@Parameter(description = "借阅记录 id") @PathVariable Long id) {
-        return Result.success(borrowService.renew(id));
+        LoginUser user = UserContext.require();
+        Long effectiveReaderId = user.isReader() ? user.getReaderId() : readerId;
+        return Result.success(borrowService.pageRecords(pageNum, pageSize, effectiveReaderId, status, overdueOnly));
     }
 
     @Operation(summary = "逾期数量统计", description = "当前逾期未归还的记录数，可用于首页角标")
     @GetMapping("/overdue/count")
     public Result<Long> countOverdue() {
         return Result.success(borrowService.countOverdue());
+    }
+
+    /**
+     * 读者只能动自己的记录，管理员跳过校验。
+     */
+    private void checkOwnership(Long recordId) {
+        LoginUser user = UserContext.require();
+        if (user.isReader()) {
+            borrowService.assertBelongsTo(recordId, user.getReaderId());
+        }
     }
 }

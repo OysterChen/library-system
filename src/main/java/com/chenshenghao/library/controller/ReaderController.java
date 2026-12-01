@@ -1,7 +1,9 @@
 package com.chenshenghao.library.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.chenshenghao.library.common.RequireRole;
 import com.chenshenghao.library.common.Result;
+import com.chenshenghao.library.common.Role;
 import com.chenshenghao.library.dto.ReaderDTO;
 import com.chenshenghao.library.entity.Reader;
 import com.chenshenghao.library.service.ReaderService;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 /**
  * 读者接口
  */
+@RequireRole(Role.ADMIN)
 @Tag(name = "03. 读者管理", description = "读者的分页查询、详情、新增、修改、删除")
 @RestController
 @RequestMapping("/api/readers")

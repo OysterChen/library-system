@@ -53,10 +53,14 @@
   }
   .brand small { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 2px; }
 
+  .user-area { display: flex; align-items: center; gap: 10px; }
+  .who { font-size: 13px; color: var(--muted); }
+  .who b { color: var(--text); font-weight: 600; }
+
   main { max-width: 1120px; margin: 0 auto; padding: 24px 20px 64px; }
 
-  /* 统计卡片 */
   .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 22px; }
+  .stats.two { grid-template-columns: repeat(2, 1fr); }
   .stat {
     background: var(--card);
     border: 1px solid var(--line);
@@ -71,7 +75,6 @@
   .stat .value { font-size: 26px; font-weight: 680; margin-top: 2px; font-variant-numeric: tabular-nums; }
   .stat.alert .value { color: var(--danger); }
 
-  /* 标签页 */
   .tabs { display: flex; gap: 6px; margin-bottom: 16px; }
   .tab {
     border: 1px solid transparent;
@@ -87,7 +90,6 @@
   .tab:hover { background: #eceff3; color: var(--text); }
   .tab.active { background: var(--primary); color: #fff; }
 
-  /* 面板 */
   .panel { display: none; }
   .panel.active { display: block; }
 
@@ -99,7 +101,7 @@
     padding: 12px 14px;
   }
 
-  input[type=text], input[type=number], input[type=email], select {
+  input[type=text], input[type=password], input[type=number], input[type=email], select {
     font-family: inherit;
     font-size: 14px;
     color: var(--text);
@@ -127,6 +129,8 @@
     cursor: pointer;
     transition: all .15s;
     white-space: nowrap;
+    text-decoration: none;
+    display: inline-block;
   }
   .btn:hover { background: #f8fafc; border-color: #cbd5e1; }
   .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
@@ -138,7 +142,6 @@
 
   .spacer { flex: 1; }
 
-  /* 表格 */
   .table-wrap {
     background: var(--card);
     border: 1px solid var(--line);
@@ -172,13 +175,11 @@
 
   .empty { text-align: center; color: var(--muted); padding: 40px 0; }
 
-  /* 分页 */
   .pager {
     display: flex; align-items: center; justify-content: flex-end; gap: 10px;
     padding: 12px 4px; color: var(--muted); font-size: 13px;
   }
 
-  /* 借书区 */
   .borrow-box {
     background: var(--card);
     border: 1px solid var(--line);
@@ -194,7 +195,6 @@
   .switch { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
   .switch input { width: 15px; height: 15px; accent-color: var(--primary); }
 
-  /* 弹窗 */
   .mask {
     position: fixed; inset: 0; background: rgba(15, 23, 42, .45);
     display: none; align-items: center; justify-content: center; padding: 20px; z-index: 50;
@@ -214,11 +214,29 @@
   .modal .row input, .modal .row select { width: 100%; }
   .modal .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 
-  /* 提示条 */
+  /* 登录页 */
+  .login-mask {
+    position: fixed; inset: 0; z-index: 100;
+    background: linear-gradient(160deg, #0f766e 0%, #134e4a 55%, #0f172a 100%);
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+  }
+  .login-mask.hide { display: none; }
+  .login-card {
+    width: 100%; max-width: 380px; background: #fff; border-radius: 16px;
+    padding: 32px 28px 26px; box-shadow: 0 24px 60px rgba(0, 0, 0, .3);
+  }
+  .login-card h2 { margin: 0 0 4px; font-size: 21px; letter-spacing: -.2px; }
+  .login-card .login-tip { margin: 0 0 22px; color: var(--muted); font-size: 12.5px; line-height: 1.7; }
+  .login-card input { width: 100%; padding: 11px 13px; margin-bottom: 12px; font-size: 14px; }
+  .login-card button { width: 100%; padding: 11px; font-size: 15px; margin-top: 4px; }
+  .login-error { color: var(--danger); font-size: 13px; min-height: 20px; margin-top: 10px; }
+  .login-hint { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--line); font-size: 12px; color: var(--muted); }
+  .login-hint code { background: #f1f5f9; padding: 1px 5px; border-radius: 4px; font-size: 11.5px; }
+
   #toast {
     position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%) translateY(12px);
     background: #1f2937; color: #fff; padding: 10px 18px; border-radius: 10px;
-    font-size: 13px; opacity: 0; pointer-events: none; transition: all .22s; z-index: 90;
+    font-size: 13px; opacity: 0; pointer-events: none; transition: all .22s; z-index: 190;
     max-width: 90vw;
   }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
@@ -228,23 +246,46 @@
     .stats { grid-template-columns: 1fr; }
     header { padding: 14px 16px; }
     main { padding: 16px 12px 48px; }
+    .who { display: none; }
   }
 </style>
 </head>
 <body>
 
+<!-- 登录页 -->
+<div class="login-mask" id="login-mask">
+  <div class="login-card">
+    <h2>图书管理系统</h2>
+    <p class="login-tip">请使用账号登录，不同角色看到的菜单不同。</p>
+    <form onsubmit="doLogin(event)">
+      <input id="login-username" placeholder="账号" autocomplete="username" required>
+      <input id="login-password" type="password" placeholder="密码" autocomplete="current-password" required>
+      <button class="btn primary" type="submit" id="login-btn">登录</button>
+    </form>
+    <div class="login-error" id="login-error"></div>
+    <div class="login-hint">
+      演示账号（密码都是 <code>123456</code>）：<br>
+      管理员 <code>admin</code> ｜ 读者 <code>R2024001</code> / <code>R2024002</code> / <code>R2024003</code>
+    </div>
+  </div>
+</div>
+
 <header>
   <div class="brand"><span class="dot"></span>图书管理系统<small>Spring Boot + MyBatis-Plus</small></div>
-  <a class="btn sm" href="/swagger-ui/index.html" target="_blank" style="text-decoration:none">接口文档</a>
+  <div class="user-area">
+    <span class="who" id="who"></span>
+    <a class="btn sm" href="/swagger-ui/index.html" target="_blank">接口文档</a>
+    <button class="btn sm" onclick="logout()">退出</button>
+  </div>
 </header>
 
 <main>
-  <section class="stats">
+  <section class="stats" id="stats">
     <div class="stat" onclick="switchTab('books')">
       <div class="label">馆藏图书</div>
       <div class="value" id="stat-books">-</div>
     </div>
-    <div class="stat" onclick="switchTab('readers')">
+    <div class="stat" id="stat-readers-card" onclick="switchTab('readers')">
       <div class="label">注册读者</div>
       <div class="value" id="stat-readers">-</div>
     </div>
@@ -256,7 +297,7 @@
 
   <nav class="tabs">
     <button class="tab active" data-tab="books" onclick="switchTab('books')">图书管理</button>
-    <button class="tab" data-tab="readers" onclick="switchTab('readers')">读者管理</button>
+    <button class="tab" data-tab="readers" id="tab-readers" onclick="switchTab('readers')">读者管理</button>
     <button class="tab" data-tab="borrows" onclick="switchTab('borrows')">借阅管理</button>
   </nav>
 
@@ -268,12 +309,12 @@
       <button class="btn" onclick="searchBooks()">查询</button>
       <button class="btn" onclick="resetBooks()">重置</button>
       <span class="spacer"></span>
-      <button class="btn primary" onclick="openBookForm()">+ 新增图书</button>
+      <button class="btn primary" id="btn-add-book" onclick="openBookForm()">+ 新增图书</button>
     </div>
     <div class="table-wrap">
       <table>
         <thead>
-          <tr><th>书名</th><th>ISBN</th><th>分类</th><th>库存（可借/总量）</th><th style="width:150px">操作</th></tr>
+          <tr><th>书名</th><th>ISBN</th><th>分类</th><th>库存（可借/总量）</th><th id="th-book-actions" style="width:150px">操作</th></tr>
         </thead>
         <tbody id="book-rows"></tbody>
       </table>
@@ -304,7 +345,7 @@
   <!-- 借阅 -->
   <section class="panel" id="panel-borrows">
     <div class="borrow-box">
-      <div class="field">
+      <div class="field" id="field-reader">
         <label>选择读者</label>
         <select id="borrow-reader"></select>
       </div>
@@ -321,7 +362,7 @@
     <div class="table-wrap">
       <table>
         <thead>
-          <tr><th>图书</th><th>读者</th><th>借出时间</th><th>应还时间</th><th>状态</th><th style="width:110px">操作</th></tr>
+          <tr><th>图书</th><th>读者</th><th>借出时间</th><th>应还时间</th><th>状态</th><th style="width:150px">操作</th></tr>
         </thead>
         <tbody id="borrow-rows"></tbody>
       </table>
@@ -330,7 +371,6 @@
   </section>
 </main>
 
-<!-- 弹窗 -->
 <div class="mask" id="mask" onclick="if(event.target===this)closeModal()">
   <div class="modal">
     <h3 id="modal-title"></h3>
@@ -347,23 +387,83 @@
 <div id="toast"></div>
 
 <script>
-const state = {
-  books:   { page: 1, size: 8, title: '', category: '', total: 0, records: [] },
-  readers: { page: 1, size: 8, keyword: '', total: 0, records: [] },
-  borrows: { page: 1, size: 8, overdueOnly: false, total: 0, records: [] },
-  modal: null
+/* ---------------- 登录态 ---------------- */
+const auth = {
+  token: localStorage.getItem('token') || '',
+  user: null
 };
+
+function isAdmin() {
+  return auth.user && auth.user.role === 'ADMIN';
+}
+
+async function doLogin(ev) {
+  ev.preventDefault();
+  const btn = document.getElementById('login-btn');
+  const err = document.getElementById('login-error');
+  err.textContent = '';
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: document.getElementById('login-username').value.trim(),
+        password: document.getElementById('login-password').value
+      })
+    });
+    const json = await res.json();
+    if (json.code !== 200) throw new Error(json.message || '登录失败');
+
+    auth.token = json.data.token;
+    auth.user = json.data;
+    localStorage.setItem('token', auth.token);
+    localStorage.setItem('user', JSON.stringify(auth.user));
+    document.getElementById('login-mask').classList.add('hide');
+    document.getElementById('login-password').value = '';
+    startApp();
+  } catch (e) {
+    err.textContent = e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function logout() {
+  auth.token = '';
+  auth.user = null;
+  localStorage.removeItem('token');
+  localStorage.removeItem('user');
+  document.getElementById('login-mask').classList.remove('hide');
+  document.getElementById('login-username').value = '';
+  document.getElementById('login-password').value = '';
+}
+
+function showLogin() {
+  document.getElementById('login-mask').classList.remove('hide');
+}
 
 /* ---------------- 基础工具 ---------------- */
 async function api(path, { method = 'GET', body } = {}) {
+  const headers = {};
+  if (body) headers['Content-Type'] = 'application/json';
+  if (auth.token) headers['Authorization'] = 'Bearer ' + auth.token;
+
   const res = await fetch(path, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : {},
+    headers,
     body: body ? JSON.stringify(body) : undefined
   });
+
   let json;
   try { json = await res.json(); }
   catch (e) { throw new Error('服务响应异常（HTTP ' + res.status + '）'); }
+
+  // token 过期或未登录：清掉本地状态，回到登录页
+  if (json.code === 401) {
+    logout();
+    throw new Error(json.message || '登录已过期');
+  }
   if (json.code !== 200) throw new Error(json.message || '请求失败');
   return json.data;
 }
@@ -385,7 +485,42 @@ function toast(msg, isError) {
 
 function fmt(t) { return t ? String(t).replace('T', ' ').slice(0, 16) : '-'; }
 
-/* ---------------- 标签页 ---------------- */
+/* ---------------- 状态 ---------------- */
+const state = {
+  books:   { page: 1, size: 8, title: '', category: '', total: 0, records: [] },
+  readers: { page: 1, size: 8, keyword: '', total: 0, records: [] },
+  borrows: { page: 1, size: 8, overdueOnly: false, total: 0, records: [] },
+  modal: null
+};
+
+/* ---------------- 按角色渲染 ---------------- */
+function applyRole() {
+  const admin = isAdmin();
+  const u = auth.user;
+
+  document.getElementById('who').innerHTML =
+    `<b>${esc(u.name || u.username)}</b> · ${admin ? '管理员' : '读者'}`;
+
+  // 读者看不到读者管理，也不能维护图书
+  document.getElementById('tab-readers').style.display = admin ? '' : 'none';
+  document.getElementById('stat-readers-card').style.display = admin ? '' : 'none';
+  document.getElementById('stats').classList.toggle('two', !admin);
+  document.getElementById('btn-add-book').style.display = admin ? '' : 'none';
+  document.getElementById('th-book-actions').style.display = admin ? '' : 'none';
+
+  // 读者借书不用选人，系统按 token 记在自己名下
+  document.getElementById('field-reader').style.display = admin ? '' : 'none';
+
+  if (!admin) {
+    document.querySelectorAll('.tab').forEach(b => {
+      b.classList.toggle('active', b.dataset.tab === 'borrows');
+    });
+    document.querySelectorAll('.panel').forEach(p => {
+      p.classList.toggle('active', p.id === 'panel-borrows');
+    });
+  }
+}
+
 function switchTab(name) {
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
@@ -395,14 +530,17 @@ function switchTab(name) {
 /* ---------------- 统计 ---------------- */
 async function loadStats() {
   try {
-    const [b, r, o] = await Promise.all([
-      api('/api/books?pageNum=1&pageSize=1'),
-      api('/api/readers?pageNum=1&pageSize=1'),
-      api('/api/borrows/overdue/count')
-    ]);
+    const tasks = [api('/api/books?pageNum=1&pageSize=1'), api('/api/borrows/overdue/count')];
+    if (isAdmin()) tasks.splice(1, 0, api('/api/readers?pageNum=1&pageSize=1'));
+
+    const [b, ...rest] = await Promise.all(tasks);
     document.getElementById('stat-books').textContent = b.total;
-    document.getElementById('stat-readers').textContent = r.total;
-    document.getElementById('stat-overdue').textContent = o;
+    if (isAdmin()) {
+      document.getElementById('stat-readers').textContent = rest[0].total;
+      document.getElementById('stat-overdue').textContent = rest[1];
+    } else {
+      document.getElementById('stat-overdue').textContent = rest[0];
+    }
   } catch (e) {
     toast(e.message, true);
   }
@@ -425,6 +563,7 @@ function renderPager(elId, page, size, total, onGo) {
 /* ---------------- 图书 ---------------- */
 async function loadBooks() {
   const s = state.books;
+  const admin = isAdmin();
   try {
     const q = new URLSearchParams({ pageNum: s.page, pageSize: s.size });
     if (s.title) q.set('title', s.title);
@@ -443,11 +582,11 @@ async function loadBooks() {
         <td class="num">
           <span class="badge ${b.availableStock > 0 ? 'ok' : 'danger'}">${b.availableStock} / ${b.totalStock}</span>
         </td>
-        <td class="actions">
+        ${admin ? `<td class="actions">
           <button class="btn sm" onclick="openBookForm(${b.id})">编辑</button>
           <button class="btn sm danger" onclick="removeBook(${b.id}, '${esc(b.title).replace(/'/g, "\\'")}')">删除</button>
-        </td>
-      </tr>`).join('') : '<tr><td colspan="5" class="empty">暂无图书</td></tr>';
+        </td>` : ''}
+      </tr>`).join('') : `<tr><td colspan="${admin ? 5 : 4}" class="empty">暂无图书</td></tr>`;
 
     renderPager('book-pager', s.page, s.size, s.total, p => { s.page = p; loadBooks(); });
   } catch (e) { toast(e.message, true); }
@@ -503,8 +642,9 @@ async function removeBook(id, title) {
   } catch (e) { toast(e.message, true); }
 }
 
-/* ---------------- 读者 ---------------- */
+/* ---------------- 读者（管理员） ---------------- */
 async function loadReaders() {
+  if (!isAdmin()) return;
   const s = state.readers;
   try {
     const q = new URLSearchParams({ pageNum: s.page, pageSize: s.size });
@@ -595,24 +735,34 @@ async function removeReader(id, name) {
 /* ---------------- 借阅 ---------------- */
 async function loadBorrowOptions() {
   try {
-    const [readers, books] = await Promise.all([
-      api('/api/readers?pageNum=1&pageSize=100'),
-      api('/api/books?pageNum=1&pageSize=100')
-    ]);
-    document.getElementById('borrow-reader').innerHTML =
-      readers.records.filter(r => r.status === 1)
-        .map(r => `<option value="${r.id}">${esc(r.name)}（${esc(r.readerNo)}）</option>`).join('')
-      || '<option value="">暂无可借读者</option>';
+    const bookTask = api('/api/books?pageNum=1&pageSize=100');
 
-    document.getElementById('borrow-book').innerHTML =
-      books.records.filter(b => b.availableStock > 0)
-        .map(b => `<option value="${b.id}">${esc(b.title)}（可借 ${b.availableStock} 本）</option>`).join('')
-      || '<option value="">暂无可借图书</option>';
+    if (isAdmin()) {
+      const [readers, books] = await Promise.all([
+        api('/api/readers?pageNum=1&pageSize=100'), bookTask
+      ]);
+      document.getElementById('borrow-reader').innerHTML =
+        readers.records.filter(r => r.status === 1)
+          .map(r => `<option value="${r.id}">${esc(r.name)}（${esc(r.readerNo)}）</option>`).join('')
+        || '<option value="">暂无可借读者</option>';
+      renderBookOptions(books);
+    } else {
+      const books = await bookTask;
+      renderBookOptions(books);
+    }
   } catch (e) { toast(e.message, true); }
+}
+
+function renderBookOptions(books) {
+  document.getElementById('borrow-book').innerHTML =
+    books.records.filter(b => b.availableStock > 0)
+      .map(b => `<option value="${b.id}">${esc(b.title)}（可借 ${b.availableStock} 本）</option>`).join('')
+    || '<option value="">暂无可借图书</option>';
 }
 
 async function loadBorrows() {
   const s = state.borrows;
+  const admin = isAdmin();
   try {
     const q = new URLSearchParams({ pageNum: s.page, pageSize: s.size });
     if (s.overdueOnly) q.set('overdueOnly', 'true');
@@ -647,10 +797,18 @@ async function loadBorrows() {
 
 async function doBorrow() {
   const bookId = document.getElementById('borrow-book').value;
-  const readerId = document.getElementById('borrow-reader').value;
-  if (!bookId || !readerId) return toast('请先选择读者和图书', true);
+  if (!bookId) return toast('请先选择图书', true);
+
+  const body = { bookId: +bookId };
+  if (isAdmin()) {
+    const readerId = document.getElementById('borrow-reader').value;
+    if (!readerId) return toast('请先选择读者', true);
+    body.readerId = +readerId;
+  }
+  // 读者身份的 readerId 由后端从 token 里取，前端不传
+
   try {
-    await api('/api/borrows', { method: 'POST', body: { bookId: +bookId, readerId: +readerId } });
+    await api('/api/borrows', { method: 'POST', body });
     toast('借出成功，应还期限 30 天');
     loadBorrows(); loadBorrowOptions(); loadStats(); loadBooks();
   } catch (e) { toast(e.message, true); }
@@ -735,10 +893,29 @@ async function submitModal(ev) {
 }
 
 /* ---------------- 启动 ---------------- */
-loadStats();
-loadBooks();
-loadReaders();
-loadBorrows();
+async function startApp() {
+  applyRole();
+  loadStats();
+  loadBooks();
+  if (isAdmin()) loadReaders();
+  loadBorrows();
+  if (isAdmin()) loadBorrowOptions();
+}
+
+async function boot() {
+  if (!auth.token) { showLogin(); return; }
+  try {
+    // 用 token 换身份，顺便验证 token 是否还有效
+    auth.user = await api('/api/auth/me');
+    localStorage.setItem('user', JSON.stringify(auth.user));
+    document.getElementById('login-mask').classList.add('hide');
+    startApp();
+  } catch (e) {
+    logout();
+  }
+}
+
+boot();
 </script>
 </body>
 </html>

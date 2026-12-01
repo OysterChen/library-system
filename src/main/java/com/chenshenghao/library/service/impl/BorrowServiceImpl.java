@@ -176,6 +176,17 @@ public class BorrowServiceImpl implements BorrowService {
     }
 
     @Override
+    public void assertBelongsTo(Long recordId, Long readerId) {
+        BorrowRecord record = borrowRecordMapper.selectById(recordId);
+        if (record == null) {
+            throw new BusinessException(404, "借阅记录不存在：id=" + recordId);
+        }
+        if (readerId == null || !readerId.equals(record.getReaderId())) {
+            throw new BusinessException(403, "无权操作他人的借阅记录");
+        }
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public RenewResultVO renew(Long recordId) {
         BorrowRecord record = borrowRecordMapper.selectById(recordId);

@@ -132,3 +132,16 @@ GET http://localhost:8080/api/borrows/overdue/count
 
 ### ========== 续借（应还时间顺延 30 天） ==========
 PUT http://localhost:8080/api/borrows/1/renew
+
+### ========== 认证：登录（先登录，拿到 token 后复制到下面的 @token） ==========
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "123456"
+}
+
+### ========== 认证：当前用户 ==========
+GET http://localhost:8080/api/auth/me
+Authorization: Bearer 把上一步返回的 token 粘到这里

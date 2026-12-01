@@ -12,6 +12,7 @@
 | 数据库 | MySQL 8.0 |
 | 校验 | Jakarta Validation（`@Valid` + 全局异常处理） |
 | 接口文档 | springdoc-openapi 2.10.1（Swagger UI） |
+| 认证 | JWT（jjwt 0.12.6，HS256）+ BCrypt（spring-security-crypto） |
 | 测试 | JUnit 5 + Mockito |
 | 构建 | Maven（使用 `mvnw` 包装器，无需本地安装） |
 
@@ -30,7 +31,9 @@
 - **统一响应**：`Result<T>`（code / message / data）
 - **全局异常**：业务异常、参数校验异常、兜底异常统一处理
 - **参数校验**：`@Valid` + 注解约束，拒绝非法入参
-- **前端页面**：单文件 HTML（无构建、无依赖），图书 / 读者 / 借阅三个模块，含搜索、分页、新增编辑弹窗、逾期高亮、还书
+- **登录鉴权**：JWT（HS256）+ 拦截器；密码 BCrypt 加密存储，登录失败不区分「账号不存在」和「密码错误」
+- **角色权限**：管理员管书管人看全部；读者只能看自己的借阅、借书、还书、续借，越权返回 403
+- **前端页面**：单文件 HTML（无构建、无依赖），图书 / 读者 / 借阅三个模块，含登录页、搜索、分页、新增编辑弹窗、逾期高亮、还书续借
 
 ## 数据库设计
 
@@ -84,6 +87,8 @@
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
+| POST | `/api/auth/login` | 登录，body `{"username":"admin","password":"123456"}`，返回 JWT |
+| GET | `/api/auth/me` | 当前登录用户（校验 token 是否有效） |
 | GET | `/api/books` | 分页查询，参数 `pageNum` `pageSize` `title` `category` |
 | GET | `/api/books/{id}` | 图书详情 |
 | POST | `/api/books` | 新增图书 |
@@ -113,6 +118,35 @@
 | 已归还但超期 | 逾期，按**归还时间**算 | 不按当前时间算，否则逾期天数会随查询时间上涨 |
 
 计算逻辑抽在 `common/OverdueCalculator`，纯函数、显式传入当前时间，因此可以脱离数据库构造任意时刻做边界单测（`OverdueCalculatorTest` 8 个用例）。
+
+### 登录与权限
+
+**账号（初始密码统一 `123456`）**
+
+| 账号 | 角色 | 能做什么 |
+|---|---|---|
+| `admin` | 管理员 | 图书增删改、读者管理、查看全部借阅、代读者借书 |
+| `R2024001` | 读者 | 借书、还书、续借，只能看自己的记录 |
+
+**权限矩阵**
+
+| 接口 | 管理员 | 读者 |
+|---|---|---|
+| `POST /api/auth/login` | 免登录 | 免登录 |
+| `GET /api/books` | ✅ | ✅ |
+| `POST/PUT/DELETE /api/books` | ✅ | ❌ 403 |
+| `/api/readers/**` | ✅ | ❌ 403 |
+| `GET /api/borrows` | 全部记录 | 只有自己的 |
+| `POST /api/borrows` | 可指定任意读者 | 只能记在自己名下（`readerId` 取自 token） |
+| `PUT /api/borrows/{id}/return`、`/renew` | 任意记录 | 只有自己的记录，否则 403 |
+
+**实现要点**
+
+- `JwtUtil` 签发 HS256 token，payload 只放 `uid / username / name / role / readerId`，**不放密码**
+- `AuthInterceptor` 拦 `/api/**`，登录接口放行；解析 `Authorization: Bearer <token>`，写入 `UserContext`（ThreadLocal），`afterCompletion` 必须 `clear()`，否则线程复用会串号
+- 角色校验用 `@RequireRole(Role.ADMIN)` 注解，拦截器读注解统一判断，不在每个方法里写 if
+- 读者借书时**忽略请求体里的 `readerId`**，一律用 token 里的身份——这是防越权的关键
+- 登录失败统一返回「账号或密码错误」，避免通过错误信息枚举出哪些账号存在
 
 ### 续借规则
 
@@ -168,7 +202,7 @@ spring:
 
 或在 IDEA 中运行 `LibrarySystemApplication`。
 
-启动后打开 <http://localhost:8080/> 就是管理界面，接口文档在 <http://localhost:8080/swagger-ui/index.html>。
+启动后打开 <http://localhost:8080/>，用 `admin / 123456` 登录管理端，或用 `R2024001 / 123456` 登录读者端。接口文档在 <http://localhost:8080/swagger-ui/index.html>。
 
 ### 4. 查看接口文档
 
@@ -244,5 +278,5 @@ Spring 6 的 Jackson 转换器按规范不写 `charset`，响应头为 `applicat
 - [x] 读者 CRUD 接口
 - [x] 逾期计算（逾期列表 + 逾期统计 + 还书时返回逾期天数）
 - [x] 借阅续借（每笔限 1 次，乐观锁防并发重复续借）
-- [ ] JWT 登录鉴权
+- [x] JWT 登录鉴权 + 管理员/读者双角色
 - [x] 前端页面（`static/index.html`，访问根路径即可）

@@ -34,6 +34,12 @@ logging:
   level:
     com.chenshenghao.library: debug
 
+# JWT 配置
+# secret 要求至少 32 字节（HS256 的最低强度），生产环境必须改成环境变量注入
+jwt:
+  secret: library-system-jwt-secret-key-2026-change-me-in-production
+  expire-hours: 168
+
 # 接口文档（Swagger UI: /swagger-ui/index.html）
 springdoc:
   swagger-ui:

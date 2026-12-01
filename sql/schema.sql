@@ -73,6 +73,28 @@ CREATE TABLE IF NOT EXISTS borrow_record
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4 COMMENT ='借阅记录';
 
+
+-- ------------------------------------------------------------
+-- 4. 系统账号表（管理员与读者共用，用 role 区分）
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS sys_user
+(
+    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    username    VARCHAR(50)  NOT NULL COMMENT '登录账号：管理员 admin，读者用读者证号',
+    password    VARCHAR(100) NOT NULL COMMENT 'BCrypt 密文',
+    role        VARCHAR(20)  NOT NULL COMMENT 'ADMIN 管理员 / READER 读者',
+    reader_id   BIGINT       DEFAULT NULL COMMENT '读者角色关联 reader.id',
+    name        VARCHAR(50)  DEFAULT NULL COMMENT '显示名',
+    status      TINYINT      NOT NULL DEFAULT 1 COMMENT '1正常 0禁用',
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted     TINYINT      NOT NULL DEFAULT 0 COMMENT '0正常 1已删除',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_username (username),
+    KEY idx_reader_id (reader_id)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4 COMMENT ='系统账号';
+
 -- ------------------------------------------------------------
 -- 初始数据
 -- ------------------------------------------------------------
@@ -90,3 +112,11 @@ VALUES ('R2024001', '张三', '13800000001', 'zhangsan@example.com', 1),
        ('R2024002', '李四', '13800000002', 'lisi@example.com', 1),
        ('R2024003', '王五', '13800000003', 'wangwu@example.com', 1)
 ON DUPLICATE KEY UPDATE name = VALUES(name);
+
+-- 系统账号：密码统一 123456（BCrypt 密文）
+-- 生成方式：new BCryptPasswordEncoder().encode("123456")
+INSERT INTO sys_user (username, password, role, reader_id, name) VALUES
+('admin',    '$2a$10$IA6ccrLdroqcGGuSlg87Ket.d.xqOd8253MI2yukSdNlbMh/stuR.', 'ADMIN',  NULL, '系统管理员'),
+('R2024001', '$2a$10$IA6ccrLdroqcGGuSlg87Ket.d.xqOd8253MI2yukSdNlbMh/stuR.', 'READER', 1,    '张三'),
+('R2024002', '$2a$10$IA6ccrLdroqcGGuSlg87Ket.d.xqOd8253MI2yukSdNlbMh/stuR.', 'READER', 2,    '李四'),
+('R2024003', '$2a$10$IA6ccrLdroqcGGuSlg87Ket.d.xqOd8253MI2yukSdNlbMh/stuR.', 'READER', 3,    '王五');

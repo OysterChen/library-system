@@ -1,7 +1,9 @@
 package com.chenshenghao.library.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.chenshenghao.library.common.RequireRole;
 import com.chenshenghao.library.common.Result;
+import com.chenshenghao.library.common.Role;
 import com.chenshenghao.library.dto.BookDTO;
 import com.chenshenghao.library.entity.Book;
 import com.chenshenghao.library.service.BookService;
@@ -40,12 +42,14 @@ public class BookController {
     }
 
     @Operation(summary = "新增图书", description = "ISBN 唯一，可借数量自动等于馆藏总量")
+    @RequireRole(Role.ADMIN)
     @PostMapping
     public Result<Long> create(@Valid @RequestBody BookDTO dto) {
         return Result.success(bookService.createBook(dto));
     }
 
     @Operation(summary = "修改图书", description = "馆藏总量不能小于已借出数量")
+    @RequireRole(Role.ADMIN)
     @PutMapping("/{id}")
     public Result<Void> update(@Parameter(description = "图书 id") @PathVariable Long id,
                                @Valid @RequestBody BookDTO dto) {
@@ -54,6 +58,7 @@ public class BookController {
     }
 
     @Operation(summary = "删除图书", description = "逻辑删除；存在未归还记录时拒绝")
+    @RequireRole(Role.ADMIN)
     @DeleteMapping("/{id}")
     public Result<Void> delete(@Parameter(description = "图书 id") @PathVariable Long id) {
         bookService.deleteBook(id);

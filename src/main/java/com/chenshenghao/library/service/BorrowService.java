@@ -45,4 +45,10 @@ public interface BorrowService {
      * 当前逾期未归还的记录数
      */
     long countOverdue();
+
+    /**
+     * 校验某条借阅记录是否属于指定读者，不属于抛 403。
+     * 读者角色的越权防护靠它。
+     */
+    void assertBelongsTo(Long recordId, Long readerId);
 }
