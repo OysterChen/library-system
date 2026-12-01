@@ -33,3 +33,12 @@ mybatis-plus:
 logging:
   level:
     com.chenshenghao.library: debug
+
+# 接口文档（Swagger UI: /swagger-ui/index.html）
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+  api-docs:
+    path: /v3/api-docs
