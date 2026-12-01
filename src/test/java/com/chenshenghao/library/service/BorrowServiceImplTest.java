@@ -1,0 +1,214 @@
+package com.chenshenghao.library.service;
+
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.chenshenghao.library.common.BusinessException;
+import com.chenshenghao.library.dto.BorrowDTO;
+import com.chenshenghao.library.entity.Book;
+import com.chenshenghao.library.entity.BorrowRecord;
+import com.chenshenghao.library.entity.Reader;
+import com.chenshenghao.library.mapper.BookMapper;
+import com.chenshenghao.library.mapper.BorrowRecordMapper;
+import com.chenshenghao.library.mapper.ReaderMapper;
+import com.chenshenghao.library.service.impl.BorrowServiceImpl;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.LocalDateTime;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.*;
+
+/**
+ * 借还书业务单元测试。
+ *
+ * 用 Mockito 把三个 Mapper 全部 mock 掉，不启动 Spring、不连数据库，
+ * 所以跑得飞快（毫秒级），可以在每次提交前都跑一遍。
+ *
+ * 覆盖的核心分支：借书成功 / 库存不足 / 重复借阅 / 读者不存在 / 读者禁用 /
+ * 还书成功 / 重复还书
+ */
+@ExtendWith(MockitoExtension.class)
+class BorrowServiceImplTest {
+
+    @Mock
+    private BookMapper bookMapper;
+
+    @Mock
+    private ReaderMapper readerMapper;
+
+    @Mock
+    private BorrowRecordMapper borrowRecordMapper;
+
+    @InjectMocks
+    private BorrowServiceImpl borrowService;
+
+    // ---------- 测试数据构造 ----------
+
+    private Reader normalReader() {
+        Reader r = new Reader();
+        r.setId(1L);
+        r.setName("张三");
+        r.setStatus(1);
+        return r;
+    }
+
+    private Book book() {
+        Book b = new Book();
+        b.setId(3L);
+        b.setTitle("Java 并发编程实战");
+        b.setTotalStock(2);
+        b.setAvailableStock(2);
+        return b;
+    }
+
+    private BorrowDTO dto(Long bookId, Long readerId) {
+        BorrowDTO d = new BorrowDTO();
+        d.setBookId(bookId);
+        d.setReaderId(readerId);
+        return d;
+    }
+
+    // ---------- 用例 ----------
+
+    @Test
+    @DisplayName("借书成功：扣库存 + 写记录，借阅状态为借阅中，应还时间 = 30 天后")
+    void borrow_success() {
+        when(readerMapper.selectById(1L)).thenReturn(normalReader());
+        when(bookMapper.selectById(3L)).thenReturn(book());
+        when(borrowRecordMapper.selectCount(any(Wrapper.class))).thenReturn(0L);
+        when(bookMapper.deductStock(3L)).thenReturn(1);
+
+        borrowService.borrow(dto(3L, 1L));
+
+        // 断言：库存被扣
+        verify(bookMapper, times(1)).deductStock(3L);
+
+        // 断言：写入的借阅记录内容正确
+        ArgumentCaptor<BorrowRecord> captor = ArgumentCaptor.forClass(BorrowRecord.class);
+        verify(borrowRecordMapper).insert(captor.capture());
+        BorrowRecord saved = captor.getValue();
+
+        assertEquals(3L, saved.getBookId());
+        assertEquals(1L, saved.getReaderId());
+        assertEquals(0, saved.getStatus(), "状态应为 0 借阅中");
+        assertNotNull(saved.getBorrowTime());
+        assertNotNull(saved.getDueTime());
+        // 应还时间应该在 29~30 天之后（避免秒级误差）
+        assertTrue(saved.getDueTime().isAfter(LocalDateTime.now().plusDays(29)));
+        assertTrue(saved.getDueTime().isBefore(LocalDateTime.now().plusDays(31)));
+    }
+
+    @Test
+    @DisplayName("库存不足：扣库存返回 0，抛业务异常，且不能写借阅记录")
+    void borrow_out_of_stock() {
+        when(readerMapper.selectById(1L)).thenReturn(normalReader());
+        when(bookMapper.selectById(3L)).thenReturn(book());
+        when(borrowRecordMapper.selectCount(any(Wrapper.class))).thenReturn(0L);
+        // 模拟被别的线程抢光：影响行数 0
+        when(bookMapper.deductStock(3L)).thenReturn(0);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> borrowService.borrow(dto(3L, 1L)));
+
+        assertTrue(ex.getMessage().contains("库存不足"));
+        // 关键断言：库存没扣成，就绝不能有借阅记录
+        verify(borrowRecordMapper, never()).insert(any(BorrowRecord.class));
+    }
+
+    @Test
+    @DisplayName("重复借阅：同一读者对同一本书已有未还记录，直接拒绝，不碰库存")
+    void borrow_duplicate() {
+        when(readerMapper.selectById(1L)).thenReturn(normalReader());
+        when(bookMapper.selectById(3L)).thenReturn(book());
+        // 已存在一条 借阅中 的记录
+        when(borrowRecordMapper.selectCount(any(Wrapper.class))).thenReturn(1L);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> borrowService.borrow(dto(3L, 1L)));
+
+        assertTrue(ex.getMessage().contains("尚未归还"));
+        // 关键断言：校验失败时不能去扣库存
+        verify(bookMapper, never()).deductStock(anyLong());
+        verify(borrowRecordMapper, never()).insert(any(BorrowRecord.class));
+    }
+
+    @Test
+    @DisplayName("读者不存在：抛 404 业务异常")
+    void borrow_reader_not_found() {
+        when(readerMapper.selectById(999L)).thenReturn(null);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> borrowService.borrow(dto(3L, 999L)));
+
+        assertEquals(404, ex.getCode());
+        verify(bookMapper, never()).deductStock(anyLong());
+    }
+
+    @Test
+    @DisplayName("读者被禁用：拒绝借书")
+    void borrow_reader_disabled() {
+        Reader disabled = normalReader();
+        disabled.setStatus(0);
+        when(readerMapper.selectById(1L)).thenReturn(disabled);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> borrowService.borrow(dto(3L, 1L)));
+
+        assertTrue(ex.getMessage().contains("禁用"));
+        verify(bookMapper, never()).deductStock(anyLong());
+    }
+
+    @Test
+    @DisplayName("还书成功：记录状态改为已归还，库存回补")
+    void return_success() {
+        BorrowRecord record = new BorrowRecord();
+        record.setId(1L);
+        record.setBookId(3L);
+        record.setStatus(0);
+        when(borrowRecordMapper.selectById(1L)).thenReturn(record);
+        when(bookMapper.restoreStock(3L)).thenReturn(1);
+
+        borrowService.returnBook(1L);
+
+        ArgumentCaptor<BorrowRecord> captor = ArgumentCaptor.forClass(BorrowRecord.class);
+        verify(borrowRecordMapper).updateById(captor.capture());
+        assertEquals(1, captor.getValue().getStatus(), "状态应为 1 已归还");
+        assertNotNull(captor.getValue().getReturnTime(), "应写入归还时间");
+
+        verify(bookMapper, times(1)).restoreStock(3L);
+    }
+
+    @Test
+    @DisplayName("重复还书：记录已是已归还状态，拒绝，不重复加库存")
+    void return_already_returned() {
+        BorrowRecord record = new BorrowRecord();
+        record.setId(1L);
+        record.setBookId(3L);
+        record.setStatus(1);
+        when(borrowRecordMapper.selectById(1L)).thenReturn(record);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> borrowService.returnBook(1L));
+
+        assertTrue(ex.getMessage().contains("已归还"));
+        verify(bookMapper, never()).restoreStock(anyLong());
+    }
+
+    @Test
+    @DisplayName("还书记录不存在：抛 404")
+    void return_record_not_found() {
+        when(borrowRecordMapper.selectById(999L)).thenReturn(null);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> borrowService.returnBook(999L));
+
+        assertEquals(404, ex.getCode());
+    }
+}
