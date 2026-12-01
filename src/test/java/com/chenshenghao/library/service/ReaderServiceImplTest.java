@@ -3,8 +3,10 @@ package com.chenshenghao.library.service;
 import com.chenshenghao.library.common.BusinessException;
 import com.chenshenghao.library.dto.ReaderDTO;
 import com.chenshenghao.library.entity.Reader;
+import com.chenshenghao.library.entity.User;
 import com.chenshenghao.library.mapper.BorrowRecordMapper;
 import com.chenshenghao.library.mapper.ReaderMapper;
+import com.chenshenghao.library.mapper.UserMapper;
 import com.chenshenghao.library.service.impl.ReaderServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -14,6 +16,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -38,12 +41,19 @@ class ReaderServiceImplTest {
     @Mock
     private BorrowRecordMapper borrowRecordMapper;
 
+    @Mock
+    private UserMapper userMapper;
+
+    @Mock
+    private PasswordEncoder passwordEncoder;
+
     @InjectMocks
     private ReaderServiceImpl readerService;
 
     @BeforeEach
     void setUp() {
         ReflectionTestUtils.setField(readerService, "baseMapper", readerMapper);
+        lenient().when(passwordEncoder.encode(anyString())).thenReturn("$2a$10$encoded");
     }
 
     private ReaderDTO dto(String readerNo, String name) {
@@ -199,6 +209,108 @@ class ReaderServiceImplTest {
         assertEquals(404, ex.getCode());
         verify(borrowRecordMapper, never()).selectCount(any());
         verify(readerMapper, never()).deleteById(anyLong());
+    }
+
+    // ---------- 读者与登录账号的联动 ----------
+
+    @Test
+    @DisplayName("新增读者时同步创建登录账号，账号=读者证号、初始密码加密存储")
+    void createReader_alsoCreatesLoginAccount() {
+        when(readerMapper.countByReaderNoIgnoreLogicDelete("R2024009")).thenReturn(0L);
+        when(readerMapper.insert(any(Reader.class))).thenAnswer(inv -> {
+            ((Reader) inv.getArgument(0)).setId(99L);
+            return 1;
+        });
+        when(userMapper.selectByUsernameIgnoreLogicDelete("R2024009")).thenReturn(null);
+
+        readerService.createReader(dto("R2024009", "新读者"));
+
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userMapper).insert(captor.capture());
+        User account = captor.getValue();
+        assertEquals("R2024009", account.getUsername(), "登录账号应等于读者证号");
+        assertEquals(99L, account.getReaderId(), "账号要关联到新建读者的 id");
+        assertEquals("新读者", account.getName());
+        assertEquals("READER", account.getRole());
+        assertEquals("$2a$10$encoded", account.getPassword(), "密码必须是加密后的，不能存明文");
+        assertEquals(1, account.getStatus());
+        verify(passwordEncoder).encode("123456");
+    }
+
+    @Test
+    @DisplayName("证号有历史删除账号时复活它，不再插入新账号（否则撞唯一索引）")
+    void createReader_reviveDeletedAccount() {
+        when(readerMapper.countByReaderNoIgnoreLogicDelete("R2024009")).thenReturn(0L);
+        when(readerMapper.insert(any(Reader.class))).thenAnswer(inv -> {
+            ((Reader) inv.getArgument(0)).setId(99L);
+            return 1;
+        });
+        User deleted = new User();
+        deleted.setId(7L);
+        deleted.setUsername("R2024009");
+        deleted.setPassword(null);
+        when(userMapper.selectByUsernameIgnoreLogicDelete("R2024009")).thenReturn(deleted);
+
+        readerService.createReader(dto("R2024009", "新读者"));
+
+        verify(userMapper, never()).insert(any(User.class));
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userMapper).overwriteAccount(captor.capture());
+        assertEquals(7L, captor.getValue().getId());
+        assertEquals(99L, captor.getValue().getReaderId(), "复活后要指向新的读者 id");
+        assertEquals("$2a$10$encoded", captor.getValue().getPassword(), "历史账号没有密码时要补默认密码");
+    }
+
+    @Test
+    @DisplayName("改读者证号时同步改登录账号，且不重置密码")
+    void updateReader_syncAccountUsername() {
+        when(readerMapper.selectById(5L)).thenReturn(existing(5L, "R2024005", 1));
+        when(readerMapper.countByReaderNoIgnoreLogicDelete("R2024100")).thenReturn(0L);
+        when(readerMapper.updateById(any(Reader.class))).thenReturn(1);
+        User account = new User();
+        account.setId(8L);
+        account.setUsername("R2024005");
+        account.setPassword("$2a$10$oldhash");
+        when(userMapper.selectByReaderIdIgnoreLogicDelete(5L)).thenReturn(account);
+
+        readerService.updateReader(5L, dto("R2024100", "改后名字"));
+
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userMapper).overwriteAccount(captor.capture());
+        assertEquals("R2024100", captor.getValue().getUsername(), "登录账号要跟着证号改");
+        assertEquals("改后名字", captor.getValue().getName());
+        assertEquals("$2a$10$oldhash", captor.getValue().getPassword(), "改资料不能把密码重置掉");
+    }
+
+    @Test
+    @DisplayName("禁用读者时账号一并禁用，否则禁用的人还能登录")
+    void updateReader_disableSyncsAccount() {
+        when(readerMapper.selectById(5L)).thenReturn(existing(5L, "R2024005", 1));
+        when(readerMapper.updateById(any(Reader.class))).thenReturn(1);
+        User account = new User();
+        account.setId(8L);
+        account.setPassword("$2a$10$oldhash");
+        when(userMapper.selectByReaderIdIgnoreLogicDelete(5L)).thenReturn(account);
+
+        ReaderDTO d = dto("R2024005", "老名字");
+        d.setStatus(0);
+        readerService.updateReader(5L, d);
+
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userMapper).overwriteAccount(captor.capture());
+        assertEquals(0, captor.getValue().getStatus());
+    }
+
+    @Test
+    @DisplayName("删除读者时连带删除登录账号")
+    void deleteReader_alsoRemovesAccount() {
+        when(readerMapper.selectById(5L)).thenReturn(existing(5L, "R2024005", 1));
+        when(borrowRecordMapper.selectCount(any())).thenReturn(0L);
+        when(readerMapper.deleteById(5L)).thenReturn(1);
+
+        readerService.deleteReader(5L);
+
+        verify(userMapper).removeByReaderId(5L);
     }
 
     // ---------- 查询 ----------

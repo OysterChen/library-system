@@ -707,7 +707,12 @@ async function openReaderForm(id) {
     onSubmit: async v => {
       if (id) await api('/api/readers/' + id, { method: 'PUT', body: v });
       else await api('/api/readers', { method: 'POST', body: v });
-      toast(id ? '修改成功' : '新增成功');
+      if (id) {
+        toast('修改成功，登录账号已同步');
+      } else {
+        // 新增读者会自动开一个登录账号：账号=读者证号，初始密码固定 123456
+        toast(`新增成功，登录账号 ${v.readerNo}，初始密码 123456`);
+      }
       loadReaders(); loadStats();
     }
   });
@@ -718,13 +723,13 @@ async function toggleReaderStatus(id, status) {
     const reader = await api('/api/readers/' + id);
     reader.status = status === 1 ? 0 : 1;
     await api('/api/readers/' + id, { method: 'PUT', body: reader });
-    toast(reader.status === 1 ? '已启用' : '已禁用');
+    toast(reader.status === 1 ? '已启用，该读者可以登录' : '已禁用，该读者将无法登录');
     loadReaders();
   } catch (e) { toast(e.message, true); }
 }
 
 async function removeReader(id, name) {
-  if (!confirm(`确定删除读者「${name}」？\n有未归还图书的读者不允许删除。`)) return;
+  if (!confirm(`确定删除读者「${name}」？\n有未归还图书的读者不允许删除。\n删除后该读者的登录账号会一并失效。`)) return;
   try {
     await api('/api/readers/' + id, { method: 'DELETE' });
     toast('删除成功');
