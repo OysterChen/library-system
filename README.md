@@ -11,6 +11,7 @@
 | ORM | MyBatis-Plus 3.5.12（含分页插件、逻辑删除） |
 | 数据库 | MySQL 8.0 |
 | 校验 | Jakarta Validation（`@Valid` + 全局异常处理） |
+| 接口文档 | springdoc-openapi 2.10.1（Swagger UI） |
 | 测试 | JUnit 5 + Mockito |
 | 构建 | Maven（使用 `mvnw` 包装器，无需本地安装） |
 
@@ -123,7 +124,14 @@ spring:
 
 启动后访问 <http://localhost:8080/api/books> 验证。
 
-### 4. 跑测试
+### 4. 查看接口文档
+
+启动后打开：
+
+- Swagger UI：<http://localhost:8080/swagger-ui/index.html>
+- OpenAPI JSON：<http://localhost:8080/v3/api-docs>
+
+### 5. 跑测试
 
 ```bash
 ./mvnw test
@@ -180,11 +188,14 @@ WHERE id = #{bookId} AND available_stock > 0 AND deleted = 0
 
 Spring 6 的 Jackson 转换器按规范不写 `charset`，响应头为 `application/json`，Chrome 会按本地编码（GBK）猜测，导致中文乱码。通过 `CharsetResponseFilter` 包装 `HttpServletResponse`，对 JSON 响应强制追加 `charset=UTF-8`。
 
+**6. 为什么没用 Knife4j**
+
+初版集成的是 Knife4j 4.5.0，但它在 Spring Boot 3.5 上抛 `NoSuchMethodError: SpringDocConfigProperties.getGroupConfigs()`——Knife4j 4.5.0 编译时依赖旧版 springdoc API，而 Boot 3.5 必须用 springdoc 2.10.x，方法签名已变。最终改用官方 springdoc + Swagger UI，功能完全覆盖。
+
 ## TODO
 
 - [ ] 读者 CRUD 接口
 - [ ] 逾期计算与逾期提醒
 - [ ] 借阅续借
-- [ ] 接口文档（Knife4j / Swagger）
 - [ ] JWT 登录鉴权
 - [ ] 前端页面
