@@ -231,6 +231,17 @@ spring:
 
 或在 IDEA 中运行 `LibrarySystemApplication`。
 
+### 配置项
+
+数据库口令和 JWT 密钥都写成 `${环境变量:默认值}` 形式，本地不配环境变量也能直接跑。部署时用环境变量覆盖：
+
+| 环境变量 | 默认值 | 说明 |
+|---|---|---|
+| `DB_HOST` / `DB_PORT` / `DB_NAME` | `127.0.0.1` / `3306` / `library` | 数据库地址 |
+| `DB_USERNAME` / `DB_PASSWORD` | `root` / `123456` | 数据库账号 |
+| `JWT_SECRET` | 内置演示串 | HS256 密钥，**线上必须换**，至少 32 字节 |
+| `JWT_EXPIRE_HOURS` | `168` | token 有效期（小时） |
+
 启动后打开 <http://localhost:8080/>，用 `admin / 123456` 登录管理端，或用 `R2024001 / 123456` 登录读者端。接口文档在 <http://localhost:8080/swagger-ui/index.html>。
 
 ### 4. 查看接口文档

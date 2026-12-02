@@ -11,9 +11,11 @@ spring:
     name: library-system
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://127.0.0.1:3306/library?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
-    username: root
-    password: 123456
+    # 用 ${环境变量:默认值} 的写法：本地不配环境变量也能直接跑，
+    # 部署到服务器时用环境变量覆盖，真实口令不进代码库
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:library}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:123456}
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
     time-zone: Asia/Shanghai
@@ -35,10 +37,11 @@ logging:
     com.chenshenghao.library: debug
 
 # JWT 配置
-# secret 要求至少 32 字节（HS256 的最低强度），生产环境必须改成环境变量注入
+# secret 要求至少 32 字节（HS256 的最低强度，太短 jjwt 会拒绝签名）。
+# 默认值仅供本地开发，线上必须用环境变量 JWT_SECRET 覆盖成随机长串
 jwt:
-  secret: library-system-jwt-secret-key-2026-change-me-in-production
-  expire-hours: 168
+  secret: ${JWT_SECRET:library-system-jwt-secret-key-2026-change-me-in-production}
+  expire-hours: ${JWT_EXPIRE_HOURS:168}
 
 # 接口文档（Swagger UI: /swagger-ui/index.html）
 springdoc:
