@@ -174,7 +174,7 @@ JWT 是无状态的，服务端不保存会话，所以**改密码不会让已�
 - `JwtUtil` 签发 HS256 token，payload 只放 `uid / username / name / role / readerId`，**不放密码**
 - `AuthInterceptor` 拦 `/api/**`，登录接口放行；解析 `Authorization: Bearer <token>`，写入 `UserContext`（ThreadLocal），`afterCompletion` 必须 `clear()`，否则线程复用会串号
 - 角色校验用 `@RequireRole(Role.ADMIN)` 注解，拦截器读注解统一判断，不在每个方法里写 if
-- 读者借书时**忽略请求体里的 `readerId`**，一律用 token 里的身份——这是防越权的关键
+- 读者借书时 **`readerId` 一律取自 token**；显式传别人的 id 直接返回 403「不能替其他读者借书」——这是防越权的关键
 - 登录失败统一返回「账号或密码错误」，避免通过错误信息枚举出哪些账号存在
 
 ### 续借规则
@@ -211,16 +211,15 @@ mysql -u root -p < sql/schema.sql
 
 脚本会创建 `library` 库、三张表和 6 本示例图书、3 个示例读者。
 
-### 2. 修改数据源
+### 2. 配置数据源
 
-编辑 `src/main/resources/application.yml`：
+默认连 `127.0.0.1:3306/library`，账号 `root/123456`，**本地照着跑不用改任何配置**。
 
-```yaml
-spring:
-  datasource:
-    url: jdbc:mysql://127.0.0.1:3306/library?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
-    username: root
-    password: 你的密码
+数据库口令不同的话，用环境变量覆盖即可，不必改代码：
+
+```bash
+export DB_PASSWORD=你的密码
+./mvnw spring-boot:run
 ```
 
 ### 3. 启动
